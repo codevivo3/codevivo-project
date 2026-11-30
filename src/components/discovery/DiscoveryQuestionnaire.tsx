@@ -48,7 +48,7 @@ const inputControlClassName =
 const choiceClassName =
   'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border/80 bg-surface/25 px-3 py-2.5 text-sm leading-relaxed text-fg transition-colors hover:border-primary/60 focus-within:border-primary';
 const questionnaireActionClassName =
-  'min-h-11 rounded-lg! disabled:cursor-not-allowed disabled:opacity-40';
+  'min-h-11 cursor-pointer rounded-lg! disabled:cursor-not-allowed disabled:opacity-40';
 
 function ContextualInfo({
   content,
