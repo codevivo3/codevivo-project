@@ -22,7 +22,6 @@ export default function WhatIDo() {
   const t = useTranslations('whatIDo');
   const rawItems = t.raw('items');
   const items = Array.isArray(rawItems) ? rawItems : [];
-  const overline = t.has('overline') ? t('overline') : t('title');
   const intro = t.has('intro') ? t('intro') : '';
 
   return (

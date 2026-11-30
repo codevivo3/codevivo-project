@@ -22,7 +22,6 @@ export default function WorkWithMe() {
   const t = useTranslations('workWithMe');
   const rawItems = t.raw('items');
   const items = Array.isArray(rawItems) ? rawItems : [];
-  const overline = t.has('overline') ? t('overline') : t('title');
   const description = t.has('description')
     ? t('description')
     : t.has('intro')

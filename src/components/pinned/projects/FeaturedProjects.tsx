@@ -14,7 +14,6 @@ import ExploreProjects from '@/components/projects/ExploreProjects';
 import {
   getProjects,
   type LocalizedProjectContent,
-  type Project,
 } from '@/lib/getProjects';
 import ProjectPanel from './ProjectPanel';
 

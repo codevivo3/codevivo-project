@@ -24,7 +24,6 @@ import { techStackEntries } from '@/data/techStack';
 export default function TechStack() {
   // Retrieve localized strings from next-intl messages (DO NOT hardcode text).
   const t = useTranslations('techStack');
-  const overline = t.has('overline') ? t('overline') : t('title');
   const intro = t.has('intro') ? t('intro') : '';
   return (
     <section id='tools' className='section-block'>

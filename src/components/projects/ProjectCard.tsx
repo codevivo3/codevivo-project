@@ -12,8 +12,6 @@ import { useLocale } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 
-const tabletPortrait = 'min-[768px]:max-[1100px]:portrait:';
-
 const cardClassName =
   'glass-effect surface-card mx-auto w-full max-w-4xl rounded-xl bg-[var(--panel-bg)] p-5 md:p-4';
 
