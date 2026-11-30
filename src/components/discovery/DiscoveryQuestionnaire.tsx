@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { CheckCircle2, ExternalLink, Info } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, ExternalLink, Info } from 'lucide-react';
 import type { CountryCode } from 'libphonenumber-js/max';
 import Button from '@/components/ui/Button';
 import InternationalPhoneInput from './InternationalPhoneInput';
@@ -841,13 +841,12 @@ export default function DiscoveryQuestionnaire({
                     {t(`submission.status.${submission.state.status}.description`)}
                   </p>
                 </div>
-                <div className='mt-4 flex flex-col gap-3 sm:flex-row'>
+                <div className='mt-4 flex flex-col gap-3 [&>button]:min-h-11 [&>button:disabled]:cursor-not-allowed [&>button:disabled]:opacity-40 sm:flex-row'>
                   <Button
                     type='button'
                     onClick={submitQuestionnaire}
                     disabled={submissionBlocked}
                     aria-describedby='discovery-submission-status'
-                    className={questionnaireActionClassName}
                   >
                     {submissionBusy ? t('submission.actions.submitting') : t('submission.actions.submit')}
                   </Button>
@@ -882,11 +881,13 @@ export default function DiscoveryQuestionnaire({
               disabled={currentStep === 1}
               className={questionnaireActionClassName}
             >
+              <ChevronLeft className='h-4 w-4 shrink-0' aria-hidden='true' />
               {t('navigation.previous')}
             </Button>
             {currentStep < 7 ? (
               <Button type='button' onClick={goToNextStep} className={questionnaireActionClassName}>
                 {t('navigation.next')}
+                <ChevronRight className='h-4 w-4 shrink-0' aria-hidden='true' />
               </Button>
             ) : null}
           </div>

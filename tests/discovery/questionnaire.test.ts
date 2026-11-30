@@ -563,6 +563,15 @@ test('component preserves accessibility, responsive and no-persistence boundarie
   assert.match(source, /motion-reduce:transition-none/u);
   assert.match(source, /onClick=\{submitQuestionnaire\}/u);
   assert.match(source, /disabled=\{submissionBlocked\}/u);
+  const submissionButton = source.match(
+    /<Button\s+type='button'\s+onClick=\{submitQuestionnaire\}[\s\S]+?aria-describedby='discovery-submission-status'\s*>/u,
+  );
+  assert.ok(submissionButton);
+  assert.doesNotMatch(submissionButton[0], /className=/u);
+  assert.match(source, /<ChevronLeft/u);
+  assert.match(source, /<ChevronRight/u);
+  assert.match(source, /<ChevronLeft[^>]+aria-hidden='true'/u);
+  assert.match(source, /<ChevronRight[^>]+aria-hidden='true'/u);
   assert.match(source, /role='status'/u);
   assert.match(source, /SubmissionConfirmation/u);
   assert.doesNotMatch(source, /fetch\(/u);
