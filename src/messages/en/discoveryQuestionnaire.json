@@ -73,7 +73,7 @@
     "7": {
       "short": "Review",
       "title": "Notes, Review and Final Confirmation",
-      "description": "Add any remaining notes and review all answers before the future submission stage."
+      "description": "Add any remaining notes and review all answers before final submission."
     }
   },
   "sections": {
@@ -248,7 +248,7 @@
     },
     "finalConfirmation": {
       "label": "I have reviewed the information shown above.",
-      "help": "This confirms only that you have reviewed the local questionnaire. It does not save or submit any information."
+      "help": "This confirms that you have reviewed your answers. Final submission is a separate, irreversible action."
     }
   },
   "options": {
@@ -358,7 +358,7 @@
   },
   "review": {
     "title": "Review your answers",
-    "description": "Check the information below before the future submission stage.",
+    "description": "Check the information below before final submission.",
     "notProvided": "Not provided",
     "confirmed": "Confirmed"
   },

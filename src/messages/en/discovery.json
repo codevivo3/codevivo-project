@@ -1,8 +1,8 @@
 {
   "overline": "Project Discovery",
   "loading": {
-    "title": "Checking your invitation",
-    "description": "Please wait while we securely establish your session."
+    "title": "Verifying your invitation",
+    "description": "We're preparing your secure project workspace."
   },
   "unavailable": {
     "title": "Invitation unavailable",

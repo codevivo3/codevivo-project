@@ -10,6 +10,7 @@ import {
 } from '@/lib/discovery/invitation-entry-core';
 import { useDiscoveryQuestionnaireStateStore } from './DiscoveryQuestionnaireState';
 import DiscoveryQuestionnaire from './DiscoveryQuestionnaire';
+import DiscoveryLoadingState from './DiscoveryLoadingState';
 
 type EntryState = 'loading' | DiscoveryInvitationEntryState;
 
@@ -83,6 +84,8 @@ export default function InvitationEntry({
       />
     );
   }
+
+  if (state === 'loading') return <DiscoveryLoadingState />;
 
   return (
     <main className='section-block flex min-h-[70vh] items-center justify-center px-6 py-24'>

@@ -1,8 +1,8 @@
 {
   "overline": "Project Discovery",
   "loading": {
-    "title": "Verifica dell’invito",
-    "description": "Attendi mentre stabiliamo una sessione sicura."
+    "title": "Verifica dell'invito in corso",
+    "description": "Stiamo preparando il tuo spazio di progetto riservato."
   },
   "unavailable": {
     "title": "Invito non disponibile",

@@ -208,5 +208,5 @@ test('English and Italian expose the same confirmation and recovery states', asy
     Object.keys(it.status as object).sort(),
   );
   assert.match(JSON.stringify(en), /Project brief submitted/u);
-  assert.match(JSON.stringify(it), /Brief di progetto inviato/u);
+  assert.match(JSON.stringify(it), /Richiesta di progetto inviata/u);
 });

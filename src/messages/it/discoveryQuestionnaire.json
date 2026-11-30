@@ -73,7 +73,7 @@
     "7": {
       "short": "Revisione",
       "title": "Note, revisione e conferma finale",
-      "description": "Aggiungi eventuali note e controlla tutte le risposte prima della futura fase di invio."
+      "description": "Aggiungi eventuali note e controlla tutte le risposte prima dell'invio finale."
     }
   },
   "sections": {
@@ -248,7 +248,7 @@
     },
     "finalConfirmation": {
       "label": "Ho controllato le informazioni riportate sopra.",
-      "help": "Questa conferma indica soltanto che hai controllato il questionario locale. Nessuna informazione viene salvata o inviata."
+      "help": "Questa conferma indica che hai controllato le risposte. L'invio finale è un'azione separata e irreversibile."
     }
   },
   "options": {
@@ -358,14 +358,14 @@
   },
   "review": {
     "title": "Controlla le risposte",
-    "description": "Verifica le informazioni prima della futura fase di invio.",
+    "description": "Verifica le informazioni prima dell'invio finale.",
     "notProvided": "Non indicato",
     "confirmed": "Confermato"
   },
   "preliminaryNotice": "Il presente documento ha finalità di raccolta preliminare dei requisiti. Non costituisce un'offerta commerciale né un impegno contrattuale. L'ambito definitivo delle attività sarà stabilito nella proposta commerciale eventualmente approvata.",
   "submission": {
     "actions": {
-      "submit": "Invia il brief di progetto",
+      "submit": "Invia richiesta di progetto",
       "submitting": "Invio in corso…",
       "retry": "Verifica nuovamente l'invio",
       "reload": "Ricarica la versione più recente"
@@ -380,12 +380,12 @@
         "description": "Attendi mentre viene acquisita l'ultima revisione confermata della bozza."
       },
       "submitting": {
-        "title": "Invio del brief di progetto",
+        "title": "Invio della richiesta di progetto",
         "description": "Mantieni aperta questa pagina fino alla conferma di CodeVivo."
       },
       "confirmed": {
         "title": "Invio confermato",
-        "description": "Il brief di progetto è stato ricevuto."
+        "description": "La richiesta di progetto è stata ricevuta."
       },
       "validation-error": {
         "title": "Alcune informazioni richiedono attenzione",
@@ -414,12 +414,12 @@
     },
     "confirmation": {
       "overline": "Project Discovery",
-      "title": "Brief di progetto inviato",
-      "description": "Grazie. CodeVivo ha ricevuto in modo sicuro il brief di progetto, che non può più essere modificato.",
-      "reference": "Riferimento invio",
-      "submittedAt": "Inviato",
-      "nextTitle": "Cosa succede ora",
-      "nextDescription": "CodeVivo esaminerà le informazioni e ti contatterà per chiarire eventuali punti aperti e concordare il passaggio successivo."
+      "title": "Richiesta di progetto inviata",
+      "description": "Grazie! CodeVivo ha ricevuto la tua richiesta di progetto. Le informazioni inviate non possono più essere modificate.",
+      "reference": "Riferimento richiesta",
+      "submittedAt": "Data di invio",
+      "nextTitle": "Prossimi passi",
+      "nextDescription": "CodeVivo esaminerà la tua richiesta e ti contatterà per approfondire eventuali aspetti da chiarire e concordare i prossimi passi."
     }
   },
   "navigation": {

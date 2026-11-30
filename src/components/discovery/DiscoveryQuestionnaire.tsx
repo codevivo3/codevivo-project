@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button';
 import InternationalPhoneInput from './InternationalPhoneInput';
 import DiscoveryDateInput from './DiscoveryDateInput';
 import DiscoverySaveStatus from './DiscoverySaveStatus';
+import DiscoveryLoadingState from './DiscoveryLoadingState';
 import { useDiscoveryDraftPersistence } from './useDiscoveryDraftPersistence';
 import { useDiscoverySubmission } from './useDiscoverySubmission';
 import { useDiscoveryQuestionnaireStateStore } from './DiscoveryQuestionnaireState';
@@ -36,6 +37,7 @@ import { normalizeDiscoveryWebsiteUrl } from '@/lib/discovery/contact-normalizat
 import { formatDiscoveryDateDisplay, parseDiscoveryDateOnly } from '@/lib/discovery/date-only';
 import type { DiscoveryQuestionnaireWorkingSnapshot } from '@/lib/discovery/draft-persistence-core';
 import type { DiscoverySubmissionConfirmation } from '@/lib/discovery/draft-contract';
+import { resolveDiscoveryQuestionnaireView } from '@/lib/discovery/questionnaire-lifecycle';
 
 const fieldLabelClassName =
   'font-mono-var text-[11px] font-medium uppercase tracking-[0.18em] text-fg/70';
@@ -45,6 +47,8 @@ const inputControlClassName =
   'brand-border w-full rounded-lg border bg-surface/35 px-3 py-3 text-sm text-fg outline-none transition-colors placeholder:text-fg/40 focus-visible:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 const choiceClassName =
   'flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border/80 bg-surface/25 px-3 py-2.5 text-sm leading-relaxed text-fg transition-colors hover:border-primary/60 focus-within:border-primary';
+const questionnaireActionClassName =
+  'min-h-11 rounded-lg! disabled:cursor-not-allowed disabled:opacity-40';
 
 function ContextualInfo({
   content,
@@ -148,7 +152,7 @@ function SubmissionConfirmation({
   }).format(confirmation.submittedAt);
 
   return (
-    <main className='px-4 pb-16 pt-10 sm:px-6 sm:pt-14'>
+    <main className='discovery-lifecycle-view flex flex-1 items-center px-4 py-10 sm:px-6 sm:py-14'>
       <section
         className='glass-effect surface-card mx-auto max-w-3xl rounded-xl bg-[var(--panel-bg)] p-6 text-center sm:p-10'
         aria-labelledby='discovery-confirmation-title'
@@ -255,6 +259,7 @@ export default function DiscoveryQuestionnaire({
     [answers],
   );
   const confirmation = submission.state.confirmation ?? persistence.state.submission;
+  const view = resolveDiscoveryQuestionnaireView(confirmation, persistence.state.status);
   const editingEnabled =
     persistence.state.ready &&
     persistence.state.status !== 'conflict' &&
@@ -634,9 +639,11 @@ export default function DiscoveryQuestionnaire({
     (highestStepReached / discoveryQuestionnaireSteps.length) * 100,
   );
 
-  if (confirmation) {
-    return <SubmissionConfirmation confirmation={confirmation} locale={locale} />;
+  if (view.kind === 'confirmation') {
+    return <SubmissionConfirmation confirmation={view.confirmation} locale={locale} />;
   }
+
+  if (view.kind === 'loading') return <DiscoveryLoadingState />;
 
   const submissionBusy =
     submission.state.status === 'flushing' ||
@@ -840,7 +847,7 @@ export default function DiscoveryQuestionnaire({
                     onClick={submitQuestionnaire}
                     disabled={submissionBlocked}
                     aria-describedby='discovery-submission-status'
-                    className='min-h-11 rounded-lg! disabled:cursor-not-allowed disabled:opacity-40'
+                    className={questionnaireActionClassName}
                   >
                     {submissionBusy ? t('submission.actions.submitting') : t('submission.actions.submit')}
                   </Button>
@@ -848,7 +855,7 @@ export default function DiscoveryQuestionnaire({
                     <Button
                       type='button'
                       onClick={() => void submission.retry()}
-                      className='min-h-11 rounded-lg!'
+                      className={questionnaireActionClassName}
                     >
                       {t('submission.actions.retry')}
                     </Button>
@@ -858,7 +865,7 @@ export default function DiscoveryQuestionnaire({
                     <Button
                       type='button'
                       onClick={() => window.location.reload()}
-                      className='min-h-11 rounded-lg!'
+                      className={questionnaireActionClassName}
                     >
                       {t('submission.actions.reload')}
                     </Button>
@@ -873,12 +880,12 @@ export default function DiscoveryQuestionnaire({
               type='button'
               onClick={goToPreviousStep}
               disabled={currentStep === 1}
-              className='min-h-11 rounded-lg! disabled:cursor-not-allowed disabled:opacity-40'
+              className={questionnaireActionClassName}
             >
               {t('navigation.previous')}
             </Button>
             {currentStep < 7 ? (
-              <Button type='button' onClick={goToNextStep} className='min-h-11 rounded-lg!'>
+              <Button type='button' onClick={goToNextStep} className={questionnaireActionClassName}>
                 {t('navigation.next')}
               </Button>
             ) : null}

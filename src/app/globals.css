@@ -171,6 +171,13 @@ html {
   justify-content: center;
 }
 
+/* Keep short Project Discovery lifecycle views between shared navigation and footer. */
+.client-shell:has(> .discovery-lifecycle-view) {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
 /* Tablet portrait: group Services and Technologies visually */
 
 /* ==================================================
