@@ -32,6 +32,18 @@ but cannot directly insert or update outbox delivery state. Claims use
 and concurrency of three. Provider calls occur after the claim transaction has
 closed.
 
+Migration `0005_discovery_notification_suppression.sql` adds the terminal
+`suppressed` state for an administrator to intentionally prevent delivery of
+one exact, never-attempted event. Suppressed events are not pending, failed, or
+processing, so they are excluded from initial claims, retries, expired-lease
+recovery, and delivery finalization. Suppression preserves the submitted brief
+and records the original reason, timestamp, and authenticated database role.
+It is not triggered by invitation revocation and has no automatic reversal.
+The administration role retains outbox read access but migration `0005` removes
+its legacy direct outbox update and delete privileges; intentional suppression
+must pass through the secured function. Parent-record deletion remains a
+separately authorized retention operation and is not part of suppression.
+
 ## Delivery and privacy
 
 The CodeVivo-facing email contains only the submission reference, client name
@@ -56,7 +68,7 @@ exactly-once guarantee.
 No scheduler is configured by the repository. Reuse the approved external
 HTTPS scheduler pattern only after production authorization:
 
-1. Apply and checksum-verify migrations in order through `0004`.
+1. Apply and checksum-verify migrations in order through `0005`.
 2. Verify the runtime has function execution but no direct outbox insert or
    delivery-column update privileges.
 3. Configure environment-isolated database, Resend, recipient, and worker

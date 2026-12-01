@@ -19,6 +19,10 @@ const discoverySubmissionSql = await readFile(
   'db/migrations/0004_discovery_final_submission.sql',
   'utf8',
 );
+const discoverySuppressionSql = await readFile(
+  'db/migrations/0005_discovery_notification_suppression.sql',
+  'utf8',
+);
 
 test('database bootstrap defines the approved isolated roles', () => {
   for (const role of ['runtime', 'admin', 'migration']) {
@@ -225,4 +229,19 @@ test('final submission migration uses one secured atomic permission boundary', (
     discoverySubmissionSql,
     /GRANT UPDATE[\s\S]*?submission_reference[\s\S]*?codevivo_discovery_runtime/iu,
   );
+});
+
+test('notification suppression migration uses an admin-only atomic boundary', () => {
+  assert.match(discoverySuppressionSql, /delivery_status IN \('pending', 'processing', 'sent', 'failed', 'suppressed'\)/u);
+  assert.match(discoverySuppressionSql, /CREATE FUNCTION discovery\.suppress_notification_event/u);
+  assert.match(discoverySuppressionSql, /SECURITY DEFINER/u);
+  assert.match(discoverySuppressionSql, /SET search_path = pg_catalog/u);
+  assert.match(discoverySuppressionSql, /FOR UPDATE OF outbox/u);
+  assert.match(discoverySuppressionSql, /attempt_count <> 0/u);
+  assert.match(discoverySuppressionSql, /provider_message_id IS NOT NULL/u);
+  assert.match(discoverySuppressionSql, /session_user::text/u);
+  assert.match(discoverySuppressionSql, /session_user <> 'codevivo_discovery_admin'/u);
+  assert.match(discoverySuppressionSql, /REVOKE ALL ON FUNCTION discovery\.suppress_notification_event\(text, text\)[\s\S]*?FROM PUBLIC/u);
+  assert.match(discoverySuppressionSql, /FROM codevivo_discovery_runtime/u);
+  assert.match(discoverySuppressionSql, /TO codevivo_discovery_admin/u);
 });

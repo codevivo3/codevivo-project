@@ -135,6 +135,14 @@ test('administration requires explicit validation or production selection', () =
   assert.deepEqual(
     parseDiscoveryAdministrationInvocation([
       '--environment',
+      'production',
+      'suppress-notification',
+    ]),
+    { command: 'suppress-notification', environment: 'production' },
+  );
+  assert.deepEqual(
+    parseDiscoveryAdministrationInvocation([
+      '--environment',
       'validation',
       'inspect',
     ]),
@@ -144,6 +152,8 @@ test('administration requires explicit validation or production selection', () =
     ['inspect'],
     ['--environment', 'staging', 'inspect'],
     ['--environment', 'production'],
+    ['--environment', 'validation', 'unknown-command'],
+    ['--environment', 'validation', 'suppress-notification', 'extra'],
   ]) {
     assert.throws(
       () => parseDiscoveryAdministrationInvocation(invocation),

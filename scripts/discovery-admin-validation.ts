@@ -8,6 +8,13 @@ export const DISCOVERY_VALIDATION_ORIGIN =
   'https://codevivo-project-git-discovery-validation-codevivo-team.vercel.app';
 
 export type DiscoveryAdministrationEnvironment = 'production' | 'validation';
+export type DiscoveryAdministrationCommand =
+  | 'create'
+  | 'extend'
+  | 'inspect'
+  | 'retrieve'
+  | 'revoke'
+  | 'suppress-notification';
 
 export type DiscoveryAdministrationTarget = {
   database: string;
@@ -74,21 +81,29 @@ export function getDiscoveryAdministrationTarget(
 }
 
 export function parseDiscoveryAdministrationInvocation(argv: string[]): {
-  command: string;
+  command: DiscoveryAdministrationCommand;
   environment: DiscoveryAdministrationEnvironment;
 } {
   const [environmentFlag, environment, command, ...extra] = argv;
+  const commands: DiscoveryAdministrationCommand[] = [
+    'create',
+    'extend',
+    'inspect',
+    'retrieve',
+    'revoke',
+    'suppress-notification',
+  ];
   if (
     environmentFlag !== '--environment'
     || (environment !== 'validation' && environment !== 'production')
-    || !command
+    || !commands.includes(command as DiscoveryAdministrationCommand)
     || extra.length > 0
   ) {
     throw new Error(
-      'Usage: npm run discovery:admin -- --environment <validation|production> <create|inspect|retrieve|revoke|extend>',
+      'Usage: npm run discovery:admin -- --environment <validation|production> <create|inspect|retrieve|revoke|extend|suppress-notification>',
     );
   }
-  return { command, environment };
+  return { command: command as DiscoveryAdministrationCommand, environment };
 }
 
 export function validateDiscoveryAdministrationDatabaseUrl(

@@ -34,11 +34,33 @@ npm run discovery:admin -- --environment validation <command>
 npm run discovery:admin -- --environment production <command>
 ```
 
-Commands are `create`, `inspect`, `retrieve`, `revoke`, and `extend`. The CLI
+Commands are `create`, `inspect`, `retrieve`, `revoke`, `extend`, and
+`suppress-notification`. The CLI
 validates the URL hostname, direct/non-pooled endpoint, database, admin role,
 canonical origin, and connected PostgreSQL identity before operating. It never
 falls back between environments. Production create, revoke, and extend actions
 require an additional typed production confirmation.
+
+Suppress exactly one eligible notification by its submission reference:
+
+```text
+npm run discovery:admin -- --environment <validation|production> suppress-notification
+```
+
+The operation requires a non-empty audit reason and exact typed confirmation
+containing the submission reference. Production confirmation is additionally
+prefixed with `PRODUCTION`. It accepts only an unattempted, pending
+`project_brief_submitted` event. Repeating the same operation reports the
+original suppression without replacing its audit metadata. It never displays
+the event payload and does not alter or delete the submitted brief.
+Suppression is terminal. Retention and recovery procedures must preserve its
+audit metadata; there is no automatic or administrative unsuppression command.
+
+Stage A.5 validated suppression on permanent validation. Both synthetic
+notifications were suppressed and a guarded read-only check verified zero
+remaining pending events and zero delivery attempts. The
+[suppression validation runbook](PROJECT_DISCOVERY_SUPPRESSION_VALIDATION.md)
+records the audit evidence, its limits and the verification command.
 
 Validation continues to use these Keychain services under account
 `codevivo-project`:
@@ -165,7 +187,7 @@ of consent or approval.
 3. Provision environment-specific runtime, admin, migration, pepper, Redis,
    Resend, notification recipient, and worker credentials without reuse from
    validation.
-4. Apply and checksum-verify migrations `0001` through `0004` in order using the
+4. Apply and checksum-verify migrations `0001` through `0005` in order using the
    migration role; verify runtime/admin grants and submitted-brief immutability.
 5. Run the authorized database suites, including submission atomicity and
    notification claim, lease, retry, and stale-worker fencing.

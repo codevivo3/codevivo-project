@@ -22,8 +22,14 @@ import {
   prepareDiscoveryAdministrationInvitation,
   verifyDiscoveryAdministrationIdentity,
   type DiscoveryAdministrationEnvironment,
+  type DiscoveryAdministrationCommand,
   type DiscoveryAdministrationTarget,
 } from './discovery-admin-validation';
+import {
+  notificationSuppressionConfirmation,
+  suppressDiscoveryNotification,
+  validateNotificationSuppressionReason,
+} from './discovery-admin-notification';
 import { retrieveSubmittedBrief } from './discovery-admin-retrieval';
 import {
   buildInvitationPrefill,
@@ -37,7 +43,7 @@ import {
 const DEFAULT_VALIDITY_DAYS = 14;
 const prompt = createInterface({ input: stdin, output: stdout });
 let selectedEnvironment: DiscoveryAdministrationEnvironment | undefined;
-let command: string | undefined;
+let command: DiscoveryAdministrationCommand | undefined;
 
 function requireSelectedEnvironment(): DiscoveryAdministrationEnvironment {
   if (!selectedEnvironment) throw new Error('Administration environment not selected');
@@ -369,6 +375,31 @@ async function extendInvitation() {
   console.log(`Expires: ${new Date(rows[0].expires_at).toISOString()}`);
 }
 
+async function suppressNotification() {
+  const environment = requireSelectedEnvironment();
+  const reference = await askRequired('Submission reference: ');
+  const reason = validateNotificationSuppressionReason(
+    await askRequired('Suppression reason: '),
+  );
+  const { sql, target } = await getAdministrationContext();
+  const expected = notificationSuppressionConfirmation(environment, reference);
+
+  console.log(`Environment: ${target.environment}`);
+  console.log(`Database target: ${target.host}/${target.database}`);
+  console.log(`Submission reference: ${reference.trim().toUpperCase()}`);
+  const confirmation = (await prompt.question(`Type ${expected} to confirm: `)).trim();
+  if (confirmation !== expected) throw new Error('Notification suppression cancelled');
+
+  const result = await suppressDiscoveryNotification(sql, reference, reason);
+  if (result.outcome === 'already_suppressed') {
+    console.log(`Notification already suppressed: ${result.submissionReference}`);
+  } else {
+    console.log(`Notification suppressed: ${result.submissionReference}`);
+  }
+  console.log(`Suppressed at: ${result.suppressedAt}`);
+  console.log(`Suppressed by role: ${result.suppressedByRole}`);
+}
+
 async function main() {
   try {
     const invocation = parseDiscoveryAdministrationInvocation(process.argv.slice(2));
@@ -379,11 +410,7 @@ async function main() {
     else if (command === 'retrieve') await retrieveBrief();
     else if (command === 'revoke') await revokeInvitation();
     else if (command === 'extend') await extendInvitation();
-    else {
-      throw new Error(
-        'Usage: npm run discovery:admin -- --environment <validation|production> <create|inspect|retrieve|revoke|extend>',
-      );
-    }
+    else if (command === 'suppress-notification') await suppressNotification();
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Operation failed';
     console.error(`Discovery administration failed: ${message}`);
