@@ -18,6 +18,8 @@
     "discovery:suppression:migrate": "node --import tsx scripts/discovery-suppression-migration.ts",
     "discovery:suppression:concurrency": "node --import tsx scripts/discovery-suppression-concurrency.ts",
     "discovery:suppression:permanent": "node --import tsx scripts/discovery-permanent-suppression-validation.ts",
+    "discovery:notify-one": "node --import tsx scripts/discovery-notification-one-shot.ts",
+    "discovery:notify-fixture": "node --import tsx scripts/discovery-notification-fixture.ts",
     "discovery:validation:migrate": "node --import tsx scripts/discovery-permanent-validation-migration.ts",
     "test:db": "node --test tests/database/*.test.mjs",
     "test:db:recovery": "node --import tsx scripts/discovery-recovery-test.ts",

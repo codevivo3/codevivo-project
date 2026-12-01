@@ -112,6 +112,13 @@ controls.
 
 ## Notification scheduling and retry
 
+Stage A.6 verified one synthetic notification on permanent validation,
+including provider acceptance, fenced database finalization and confirmed
+mailbox receipt. The synthetic fixture was removed under explicit approval.
+Production worker and scheduler activation are pending. See the
+[notification runbook](PROJECT_DISCOVERY_NOTIFICATION_WORKER.md#stage-a6-controlled-delivery-result)
+for evidence boundaries and the pre-production cleanup gate.
+
 The worker contract is documented in
 `docs/PROJECT_DISCOVERY_NOTIFICATION_WORKER.md`. It supports a five-minute HTTPS
 GET schedule using a dedicated `Authorization: Bearer` header and no URL

@@ -326,14 +326,18 @@ export function verifySuppressionHistory(
   'migration history mismatch');
 }
 
-export function verifySuppressionBaseline(evidence: Awaited<ReturnType<typeof readSuppressionEvidence>>, isolated = false) {
+export function verifySuppressionBaseline(
+  evidence: Awaited<ReturnType<typeof readSuppressionEvidence>>, isolated = false, allowOneShotFixture = false,
+) {
   const references = SUPPRESSION_REFERENCES;
   const counts = evidence.counts[0];
   assert(evidence.counts.length === 1
     && ['invitations', 'briefs', 'submitted', 'outbox', 'pending'].every((key) =>
       typeof counts?.[key] === 'number' && Number.isSafeInteger(counts[key])
       && counts[key] >= 0)
-    && counts.pending === (isolated ? 0 : references.length)
+    && (allowOneShotFixture
+      ? isolated && counts.outbox === references.length + 1 && Number(counts.pending) <= 1
+      : counts.pending === (isolated ? 0 : references.length))
     && Number(counts.submitted) >= references.length
     && Number(counts.briefs) >= Number(counts.submitted)
     && Number(counts.invitations) >= Number(counts.briefs)
@@ -369,12 +373,15 @@ export async function preparePermanentSuppressionPreflight(dependencies: Suppres
   return preparePinned(dependencies, PERMANENT_SUPPRESSION_TARGET, false, false);
 }
 
-export async function preparePermanentSuppressionVerification(dependencies: SuppressionDependencies) {
-  return preparePinned(dependencies, PERMANENT_SUPPRESSION_TARGET, true, 'permanent');
+export async function preparePermanentSuppressionVerification(
+  dependencies: SuppressionDependencies, allowOneShotFixture = false,
+) {
+  return preparePinned(dependencies, PERMANENT_SUPPRESSION_TARGET, true, 'permanent', allowOneShotFixture);
 }
 
 async function preparePinned(
   dependencies: SuppressionDependencies, target: Target, applied: boolean, isolated: IsolatedQueue,
+  allowOneShotFixture = false,
 ) {
   let stage = 'local migration checksums';
   try {
@@ -424,7 +431,7 @@ async function preparePinned(
       verifySuppressionHistory(evidence.migrations, hashes, applied);
 
       stage = 'inherited records and pending outbox';
-      baseline = verifySuppressionBaseline(evidence, Boolean(isolated));
+      baseline = verifySuppressionBaseline(evidence, Boolean(isolated), allowOneShotFixture);
       inherited = evidence.inherited;
     }
     assert(baseline, 'missing baseline');
