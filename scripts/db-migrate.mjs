@@ -2,6 +2,9 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { Client } from '@neondatabase/serverless';
+import {
+  applyRepositoryMigration, inMigrationTransaction, migrationLedgerSql, migrationLockKey,
+} from './db-migration-transaction.mjs';
 
 const connectionString = process.env.DISCOVERY_MIGRATION_DATABASE_URL;
 
@@ -25,14 +28,8 @@ const client = new Client({ connectionString });
 await client.connect();
 
 try {
-  await client.query('SELECT pg_advisory_lock($1)', [824_011_001]);
-  await client.query(`
-    CREATE TABLE IF NOT EXISTS discovery.schema_migrations (
-      version text PRIMARY KEY,
-      checksum text NOT NULL,
-      applied_at timestamptz NOT NULL DEFAULT now()
-    )
-  `);
+  await client.query('SELECT pg_advisory_lock($1)', [migrationLockKey]);
+  await client.query(migrationLedgerSql);
 
   for (const file of migrationFiles) {
     const migrationSql = await readFile(
@@ -54,23 +51,12 @@ try {
       continue;
     }
 
-    await client.query('BEGIN');
-
-    try {
-      await client.query(migrationSql);
-      await client.query(
-        `INSERT INTO discovery.schema_migrations (version, checksum)
-         VALUES ($1, $2)`,
-        [file, checksum],
-      );
-      await client.query('COMMIT');
-      console.log(`Applied: ${file}`);
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    }
+    await inMigrationTransaction(client, () => applyRepositoryMigration(client, {
+      file, checksum, sql: migrationSql,
+    }));
+    console.log(`Applied: ${file}`);
   }
 } finally {
-  await client.query('SELECT pg_advisory_unlock($1)', [824_011_001]);
+  await client.query('SELECT pg_advisory_unlock($1)', [migrationLockKey]);
   await client.end();
 }

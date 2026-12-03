@@ -245,21 +245,19 @@ did not retain their verbatim text for an independent comparison.
 Migration `0005` retained its approved checksum.
 Global worker and scheduler activation remain separate approval gates.
 
-### Mandatory pre-production cleanup inventory
+### Cleanup and retained tooling
 
-This inventory records proposed dispositions. Execute cleanup only under
-separate approval after confirming the resources and their dependencies.
+The A.5 disposable branches and their dedicated Keychain entries were retired.
+Their obsolete CLI wrappers were removed. The migration and concurrency
+guards, reusable harnesses, permanent-validation commands, regression tests
+and private evidence were retained. Production acceptance and test-resource
+cleanup are recorded in the [operations runbook](PROJECT_DISCOVERY_V1_OPERATIONS.md#synthetic-production-acceptance).
 
-| Resource | Disposition | Scope |
-| --- | --- | --- |
-| Migration `0005`, guarded admin suppression, queue and provider regressions | KEEP | Preserve applied SQL and checksum, operational tooling, and all permanent database, security and notification regression coverage. |
-| A.5/A.6 validation scripts and harnesses | CONSOLIDATE | Retain shared target guards, read-only verification and reusable test helpers. Review the disposable by-reference/concurrency runners and fixture/send entry points for retirement after their evidence and regression coverage are retained. |
-| Temporary npm commands | CONSOLIDATE | Review `discovery:suppression:{preflight,migrate,concurrency,permanent}` and `discovery:notify-{one,fixture}` alongside their scripts. Retain any still required for approved permanent-validation operations. |
-| Disposable Neon branches and credentials | REMOVE | Verify expiry or removal of `br-square-math-bahpb3m8` and `br-soft-unit-balupj6f`; retire only their dedicated `codevivo.discovery.suppression-test.*` and `codevivo.discovery.concurrency-test.*` Keychain items. Keep permanent validation and its separate credentials. |
-| A.6 sending-only Resend key and temporary environment | REMOVE | Revoke only the dedicated A.6 key when evidence review is complete. Clear one-shot and fixture approval variables and other test-only overrides. Preserve shared settings and keep the worker disabled. |
-| Private receipt directory and evidence | KEEP | Retain the manifest, delivery receipt and cleanup record outside Git with restricted access. Approve an evidence-retention period before any deletion. |
-| Generated development changes | REMOVE | Exclude the generated `next-env.d.ts` delta from the Stage A.6 commit and review it during cleanup. |
-| Temporary runbooks | CONSOLIDATE | Preserve the A.5/A.6 verification record and durable operating instructions. Archive obsolete disposable branch and test-only procedures once the reusable workflow is settled. |
+Keep the A.6 sending-only key until its identity and active consumers can be
+established independently. The older Redis resource likewise has no confirmed
+retirement decision. A missing repository reference or zero displayed usage
+is insufficient to establish that a deployment or integration has no dependency.
+Only retire resources with exact identification and verified isolation.
 
 ## Activation and scheduling
 

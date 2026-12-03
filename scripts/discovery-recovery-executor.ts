@@ -498,7 +498,7 @@ function required(value: string | undefined, label: string): string {
   return value;
 }
 
-function safeBaseEnvironment(): NodeJS.ProcessEnv {
+export function safeBaseEnvironment(): NodeJS.ProcessEnv {
   const allowed = [
     'DISPLAY',
     'GPG_TTY',
@@ -694,10 +694,10 @@ COMMIT;`,
   return JSON.parse(output.split('\n').find((line) => line.startsWith('{')) ?? '{}') as Record<string, string | number>;
 }
 
-async function processPipeline(
+export async function processPipeline(
   left: RecoveryPipelineProcess,
   right: RecoveryPipelineProcess,
-  options: RecoveryPipelineOptions = {},
+  options: RecoveryPipelineOptions & { timeoutMs?: number } = {},
 ): Promise<string> {
   assertSafeToolArguments(left.command, left.args);
   assertSafeToolArguments(right.command, right.args);
@@ -785,11 +785,22 @@ async function processPipeline(
         resolvePromise({ signal, status }),
       );
     });
-  const [producerExit, consumerExit, stream] = await Promise.all([
-    wait(producer, left.name),
-    wait(consumer, right.name),
-    transfer,
-  ]);
+  const kill = () => {
+    producer.kill('SIGKILL');
+    consumer.kill('SIGKILL');
+  };
+  const timeout = options.timeoutMs ? setTimeout(kill, options.timeoutMs) : undefined;
+  let producerExit, consumerExit, stream;
+  try {
+    [producerExit, consumerExit, stream] = await Promise.all([
+      wait(producer, left.name), wait(consumer, right.name), transfer,
+    ]);
+  } catch (error) {
+    kill();
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 
   const failure = selectRecoveryPipelineFailure({
     acceptSuccessfulEarlyConsumer:
@@ -857,7 +868,7 @@ async function createEncryptedBackup(
   }
 }
 
-async function sha256File(path: string): Promise<string> {
+export async function sha256File(path: string): Promise<string> {
   const hash = createHash('sha256');
   await new Promise<void>((resolvePromise, rejectPromise) => {
     const stream = createReadStream(path);
