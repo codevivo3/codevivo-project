@@ -152,14 +152,13 @@ Technical inventory for the V1 privacy review:
 The operator approved retention of 30 days for abandoned drafts, 730 days
 for submitted briefs, and 14 days for routine encrypted backups, with weekly
 manual review. The bilingual notices were accepted in principle. Before
-issuing them, confirm the correspondence address, complete the provider and
-transfer record, and approve the dated versions for delivery with invitations.
+issuing them, complete the provider and transfer record and approve the
+dated versions for delivery with invitations.
 
 ### Privacy Notice V1 — English, pending operator approval
 
-> **Who handles your information.** Francesco De Vivo, operating as CodeVivo,
-> is the controller. Write to hello@codevivo.dev for privacy requests.
-> [Confirm the correspondence address before issue.]
+> **Who handles your information.** Francesco De Vivo, operating as CodeVivo
+> in Italy, is the controller. Write to hello@codevivo.dev for privacy requests.
 >
 > **What we use and why.** Project Discovery is an invitation-only questionnaire
 > for assessing and responding to a project enquiry. We use your name and email,
@@ -203,9 +202,8 @@ transfer record, and approve the dated versions for delivery with invitations.
 ### Informativa Privacy V1 — Italiano, in attesa di approvazione
 
 > **Chi tratta i tuoi dati.** Il titolare del trattamento è Francesco De Vivo,
-> che opera come CodeVivo. Per richieste relative alla privacy scrivi a
-> hello@codevivo.dev. [Confermare l’indirizzo per la corrispondenza prima
-> della pubblicazione.]
+> che opera come CodeVivo in Italia. Per richieste relative alla privacy scrivi
+> a hello@codevivo.dev.
 >
 > **Quali dati usiamo e perché.** Project Discovery è un questionario
 > accessibile su invito per valutare una richiesta di progetto e risponderti.
@@ -253,12 +251,20 @@ transfer record, and approve the dated versions for delivery with invitations.
 
 ### Operator decisions and manual retention procedure
 
-- Approve the controller's legal name and business address, the rights contact,
-  the purpose-by-purpose legal bases and legitimate interests assessment, the
-  processor agreements and actual transfer safeguards, and the notice delivery
-  channel. Give clients the dated approved notice in the invitation before
+- The operator confirmed Francesco De Vivo, operating as CodeVivo in Italy,
+  as controller and hello@codevivo.dev as the privacy contact. Before issuing
+  the notices, approve the purpose-by-purpose legal bases and legitimate
+  interests assessment, processor agreements, applicable transfer safeguards
+  and the notice delivery channel. Give clients the dated approved notice in the invitation before
   they enter data. Record the approved version and channel, without a consent
   record unless a separate consent-based purpose is approved.
+- Before commercial launch, confirm whether Article 7 of Italian Legislative
+  Decree 70/2003 applies to the site and which business details must be
+  permanently accessible, including the domicile or registered office and
+  applicable registration and VAT details. Resolve the appropriate business
+  disclosure separately. The operator has deferred arranging a professional
+  correspondence address and has withheld authorization to publish a
+  residential address. [Official Italian legislation](https://www.normattiva.it/atto/caricaDettaglioAtto?atto.articolo.numero=7&atto.codiceRedazionale=003G0090&atto.dataPubblicazioneGazzetta=2003-04-14)
 - On 3 December 2026 the operator approved 30 days for abandoned drafts,
   730 days for submitted briefs, 14 days for routine encrypted backups, and
   weekly manual retention review. Confirm the policy for rate-limit metadata,
@@ -269,9 +275,12 @@ transfer record, and approve the dated versions for delivery with invitations.
   encrypted backups under the same policy. Keep the existing signed release
   and recovery evidence separately under its own retention decision. Preserve
   the existing encrypted infrastructure evidence in iCloud. Keep routine
-  encrypted client-data backups out of personal iCloud. Use restricted local
-  storage and a separately held encrypted recovery copy. Before collecting live
-  data, verify recovery from that independent copy and custody of its key.
+  encrypted client-data backups out of personal iCloud. The operator approved
+  and verified encrypted local storage and two independent encrypted USB
+  copies. `CODEVIVO-BACKUP-01` is 8 GB and `CODEVIVO-BACKUP-02` is 1 GB.
+  Both copies were verified and safely ejected. Apply the 14-day routine
+  retention policy to local and USB copies and keep the signed infrastructure
+  recovery evidence separate.
 - For a request or scheduled review, verify the requester's authority where
   relevant, identify the exact invitation and any submitted reference, check
   for legal holds and unresolved notification delivery, and obtain approval
@@ -300,7 +309,7 @@ items and review the proposed language before issuing either notice.
 | Neon | The authenticated Console confirms the Production project uses the Free plan and AWS Frankfurt. The [Neon DPA](https://neon.com/pdf/DPA.pdf) provides for EU Standard Contractual Clauses. The newer [Neon product schedule](https://neon.com/platform-terms) uses the Databricks agreement and lists U.S. infrastructure subprocessors. | Retain the terms and annexes applicable to the exact CodeVivo account. The authenticated settings did not expose the accepted agreement version. |
 | Upstash | The authenticated Console identifies the Production Redis resource as `codevivo-production` on AWS Frankfurt and displays Global and Pay as You Go. The [Terms of Service](https://upstash.com/trust/terms) incorporate the [DPA](https://upstash.com/trust/dpa.pdf) and its transfer terms. | Retain the agreement and confirm any additional data locations before making regional processing claims. |
 | Resend | The active CodeVivo account uses the standard [Resend DPA](https://resend.com/legal/dpa), which Resend says takes effect on signup and contains the relevant EU Standard Contractual Clauses. Email processing and storage take place in the United States. [Provider GDPR terms](https://resend.com/security/gdpr/) | Retain the account's downloadable DPA copy and the notification mailbox retention policy. |
-| Backup storage | Apple iCloud holds the existing encrypted infrastructure evidence. Routine client-data backups use encrypted local storage with an independently held encrypted copy. | Name the independent location and confirm restore and key custody before collecting live client data. |
+| Backup storage | Apple iCloud holds the existing encrypted infrastructure evidence. Routine client-data backups use encrypted local storage and two operator-verified independent encrypted USB copies. | Apply 14-day retention to routine copies and keep infrastructure evidence separate. |
 
 Preserve the agreement versions and the basis for transfers in the private
 operating record. Give clients the current notice and access to applicable
@@ -677,13 +686,13 @@ The Production migrations, recovery checkpoints, disabled deployment, Contact
 smoke test, and protected synthetic Discovery acceptance are complete. Preserve
 that evidence and the designated rollback deployment.
 
-1. Approve the dated EN/IT notices with the controller correspondence and
-   actual transfer disclosures completed. Retain the applicable account
-   agreements and set a retention decision for provider logs and notification
-   mailbox copies. Use the approved manual review and deletion procedure.
-2. Confirm custody and a recoverable encrypted independent copy for routine
-   client-data backups. Apply the 14-day policy across routine copies and keep
-   signed infrastructure recovery evidence under separate retention.
+1. Approve the dated EN/IT notices after completing the actual transfer
+   disclosures. Retain the applicable account agreements and confirm retention
+   for provider logs and notification mailbox copies. Before commercial launch,
+   confirm the separate Italian business-disclosure requirements.
+2. Apply the approved 14-day policy across verified local and USB backup
+   copies and keep signed infrastructure recovery evidence under separate
+   retention.
 3. Approve the release source and activation explicitly. Verify that rollback
    disables Discovery without changing persisted records.
 4. Approve worker and scheduler activation explicitly. Verify the exact live
