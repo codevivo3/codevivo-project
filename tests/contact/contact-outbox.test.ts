@@ -102,7 +102,7 @@ test('sends an internal notification with the stable provider idempotency key', 
     }),
   );
 
-  const result = await sender.send(event());
+  const result = await sender.send(event({ firstName: 'Example', lastName: 'Client' }));
   assert.deepEqual(result, { providerMessageId: 'provider-internal' });
   assert.equal(requests[0].options.idempotencyKey, event().idempotencyKey);
   assert.deepEqual(requests[0].payload.to, ['hello@codevivo.dev']);
@@ -126,6 +126,8 @@ test('sends localized visitor acknowledgements independently', async () => {
   await sender.send(event({
     eventType: 'visitor_acknowledgement',
     locale: 'en',
+    firstName: 'Example',
+    lastName: 'Client',
   }));
   await sender.send(event({
     eventId: '30000000-0000-4000-8000-000000000003',
@@ -136,6 +138,8 @@ test('sends localized visitor acknowledgements independently', async () => {
 
   assert.match(String(requests[0].subject), /Thanks for reaching out/u);
   assert.match(String(requests[1].subject), /Grazie/u);
+  assert.match(String(requests[0].text), /^Hi Example,/u);
+  assert.match(String(requests[1].text), /^Ciao Example Client,/u);
   assert.deepEqual(requests[0].to, ['client@example.test']);
 });
 

@@ -26,10 +26,11 @@ const roles = [PRODUCTION_MIGRATION_ROLE, 'codevivo_discovery_admin',
 const syntheticSecret = 'synthetic-only-password';
 const ownerUrl = `postgresql://${target.role}:${syntheticSecret}@${target.host}/neondb`;
 
-test('both write actions remain blocked even with the exact action-specific authorization', () => {
+test('write actions require exact action-specific authorization and recovery evidence', () => {
   for (const [action, authorization] of [
     ['bootstrap', 'discovery-production-bootstrap'],
     ['migrate', 'discovery-production-migrate-0001-0005'],
+    ['migrate-contact-0006', 'discovery-production-migrate-contact-0006'],
   ]) {
     assert.throws(() => parseProductionChange([action]), /action-specific Production authorization/);
     assert.throws(() => parseProductionChange([action], authorization), /Stage B.4 recovery approval/);
@@ -38,6 +39,10 @@ test('both write actions remain blocked even with the exact action-specific auth
   assert.throws(() => parseProductionChange(['constructor'], 'x'), /authorization/);
   assert.equal(parseProductionChange(['verify-bootstrap'], 'discovery-production-verify-bootstrap-read-only'), 'verify-bootstrap');
   assert.equal(parseProductionChange(['verify-migrations'], 'discovery-production-verify-migrations-read-only'), 'verify-migrations');
+  assert.throws(() => parseProductionChange(['migrate-contact-0006'],
+    'discovery-production-migrate-0001-0005', '/synthetic'), /authorization/);
+  assert.equal(parseProductionChange(['verify-contact-0006'],
+    'discovery-production-verify-contact-0006-read-only'), 'verify-contact-0006');
 });
 
 test('the bootstrap pin preserves the repository SQL body and rejects any changed byte', () => {

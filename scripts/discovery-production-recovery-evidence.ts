@@ -5,7 +5,7 @@ import { lstat, open, realpath } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { safeBaseEnvironment, sha256File } from './discovery-recovery-executor';
-import { PRODUCTION_MIGRATIONS, PRODUCTION_TARGET } from './discovery-production-preflight-core';
+import { CONTACT_MIGRATION_0006, PRODUCTION_MIGRATIONS, PRODUCTION_TARGET } from './discovery-production-preflight-core';
 import {
   parseRecoveryGovernance, pinnedFingerprint, sameRecoveryTrust,
   type RecoverySigner, type RecoveryTrustBinding,
@@ -18,6 +18,7 @@ export const recoveryFiles = {
   archive: 'database.dump.gpg', roles: 'roles.json.gpg', manifest: 'backup-manifest.json',
   plan: 'restore-plan.json', attempt: 'restore-attempt.json', result: 'restore-result.json',
   report: 'restore-report.json', approval: 'production-approval.json',
+  contactApproval: 'contact-0006-approval.json',
 } as const;
 
 export class RecoveryGateError extends Error {
@@ -177,11 +178,14 @@ export type RestoreReport = {
   roleEvidenceSha256: string; normalizedSha256: string;
   roundTripSha256?: string;
 };
+export type ProductionRecoveryOperation = 'bootstrap' | 'migrate' | 'migrate-contact-0006';
+
 export type ProductionApproval = RecoveryTrustBinding & {
-  protocol: 1; operation: 'bootstrap' | 'migrate'; source: typeof PRODUCTION_TARGET;
+  protocol: 1; operation: ProductionRecoveryOperation; source: typeof PRODUCTION_TARGET;
   manifestSha256: string; restoreReportSha256: string; snapshotSha256: string; unrelatedSha256: string;
   archiveSha256: string; roleEvidenceSha256: string; bootstrapSha256: string;
   migrations: typeof PRODUCTION_MIGRATIONS; issuedAt: string; expiresAt: string;
+  contactMigration?: typeof CONTACT_MIGRATION_0006;
 };
 
 const oneDay = 86_400_000;
@@ -234,14 +238,20 @@ export function verifyRestoreReport(plan: RestorePlan, planSha256: string, manif
   'restore report does not verify this backup and target');
 }
 
-export function verifyProductionApproval(operation: 'bootstrap' | 'migrate', now: number,
+export function verifyProductionApproval(operation: ProductionRecoveryOperation, now: number,
   manifest: BackupManifest, manifestSha256: string, report: RestoreReport, reportSha256: string,
   approval: ProductionApproval, trust: RecoveryTrustBinding) {
   recoveryCheck(isDigest(approval.trustSha256) && sameRecoveryTrust(approval, trust),
     'approval does not match the active recovery governance and trust digest');
   validateRecoveryAge(approval.issuedAt, approval.expiresAt, now);
+  const checkpoint = {
+    bootstrap: 'pre-bootstrap', migrate: 'post-bootstrap', 'migrate-contact-0006': 'initialized',
+  }[operation];
   recoveryCheck(approval.protocol === 1 && approval.operation === operation
-    && manifest.checkpoint === (operation === 'bootstrap' ? 'pre-bootstrap' : 'post-bootstrap')
+    && manifest.checkpoint === checkpoint
+    && (operation === 'migrate-contact-0006'
+      ? canonical(approval.contactMigration) === canonical(CONTACT_MIGRATION_0006)
+      : approval.contactMigration === undefined)
     && canonical(approval.source) === canonical(PRODUCTION_TARGET)
     && approval.manifestSha256 === manifestSha256 && approval.restoreReportSha256 === reportSha256
     && approval.archiveSha256 === manifest.archiveSha256 && approval.roleEvidenceSha256 === manifest.roleEvidenceSha256
@@ -261,8 +271,41 @@ export async function verifyBackupFiles(dir: string, manifest: BackupManifest) {
     'backup or role artifact checksum mismatch');
 }
 
+export async function prepareContact0006Approval(dir: string, deps: RecoveryVerificationDependencies = {}) {
+  const directory = await privateRecoveryDirectory(dir);
+  const trustDirectory = deps.trustDirectory ?? recoveryTrustPath;
+  const trust = await loadRecoveryTrust(trustDirectory);
+  const [{ data: manifest, digest: manifestSha256 }, { data: report, digest: restoreReportSha256 },
+    { data: plan, digest: planSha256 }] = await Promise.all([
+    readRecoveryJson<BackupManifest>(join(directory, recoveryFiles.manifest)),
+    readVerifiedRecoveryJson<RestoreReport>(trust, join(directory, recoveryFiles.report), 'verifier', deps.verifySignature),
+    readVerifiedRecoveryJson<RestorePlan>(trust, join(directory, recoveryFiles.plan), 'approver', deps.verifySignature),
+  ]);
+  await verifyBackupFiles(directory, manifest);
+  verifyRestoreReport(plan, planSha256, manifest, manifestSha256, report);
+  recoveryCheck(sameRecoveryTrust(trust.binding, (await loadRecoveryTrust(trustDirectory)).binding),
+    'recovery trust changed during verification');
+  const now = (deps.now ?? Date.now)();
+  const expires = Math.min(now, date(manifest.capturedAt), date(report.verifiedAt)) + oneDay;
+  recoveryCheck(expires > now, 'initialized backup or restore evidence is older than 24 hours');
+  const approval: ProductionApproval = {
+    protocol: 1, operation: 'migrate-contact-0006', source: PRODUCTION_TARGET,
+    manifestSha256, restoreReportSha256, archiveSha256: manifest.archiveSha256,
+    roleEvidenceSha256: manifest.roleEvidenceSha256, snapshotSha256: manifest.snapshotSha256,
+    unrelatedSha256: manifest.unrelatedSha256, bootstrapSha256: productionBootstrapChecksum,
+    migrations: PRODUCTION_MIGRATIONS, contactMigration: CONTACT_MIGRATION_0006,
+    issuedAt: new Date(now).toISOString(), expiresAt: new Date(expires).toISOString(),
+    ...trust.binding,
+  };
+  verifyProductionApproval(approval.operation, now, manifest, manifestSha256, report,
+    restoreReportSha256, approval, trust.binding);
+  const path = join(directory, recoveryFiles.contactApproval);
+  await writeRecoveryJson(path, approval);
+  return path;
+}
+
 export async function loadProductionRecoveryApproval(
-  dir: string, action: 'bootstrap' | 'migrate', deps: RecoveryVerificationDependencies = {},
+  dir: string, action: ProductionRecoveryOperation, deps: RecoveryVerificationDependencies = {},
 ) {
   const directory = await privateRecoveryDirectory(dir);
   const trustDirectory = deps.trustDirectory ?? recoveryTrustPath;
@@ -272,7 +315,9 @@ export async function loadProductionRecoveryApproval(
     readRecoveryJson<BackupManifest>(join(directory, recoveryFiles.manifest)),
     readVerifiedRecoveryJson<RestoreReport>(trust, join(directory, recoveryFiles.report), 'verifier', deps.verifySignature),
     readVerifiedRecoveryJson<RestorePlan>(trust, join(directory, recoveryFiles.plan), 'approver', deps.verifySignature),
-    readVerifiedRecoveryJson<ProductionApproval>(trust, join(directory, recoveryFiles.approval), 'approver', deps.verifySignature),
+    readVerifiedRecoveryJson<ProductionApproval>(trust,
+      join(directory, action === 'migrate-contact-0006' ? recoveryFiles.contactApproval : recoveryFiles.approval),
+      'approver', deps.verifySignature),
   ]);
   await verifyBackupFiles(directory, manifest);
   verifyRestoreReport(plan, planSha256, manifest, manifestSha256, report);

@@ -18,7 +18,7 @@
  * - Keep the hidden honeypot field in place; it supports the anti-spam flow on the server.
  * - Form labels and validation text should remain message-driven.
  */
-import { useActionState, useEffect, useRef } from 'react';
+import { useActionState, useEffect, useRef, type FormEvent } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { track } from '@vercel/analytics';
 import {
@@ -37,6 +37,7 @@ import {
   CONTACT_MESSAGE_MAX_LENGTH,
   CONTACT_MESSAGE_MIN_LENGTH,
   CONTACT_NAME_MAX_LENGTH,
+  combineContactName,
   isContactLocale,
 } from '@/lib/contact/validation';
 import {
@@ -71,6 +72,7 @@ export default function ContactForm() {
   );
   const contentRef = useRef<HTMLDivElement | null>(null);
   const idempotencyInputRef = useRef<HTMLInputElement | null>(null);
+  const lastNameInputRef = useRef<HTMLInputElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const { scrollYProgress } = useScroll({
     target: contentRef,
@@ -113,6 +115,18 @@ export default function ContactForm() {
     }
   }, [state.success]);
 
+  function validateFullName(event: FormEvent<HTMLFormElement>) {
+    const data = new FormData(event.currentTarget);
+    const name = combineContactName(data.get('firstName'), data.get('lastName'));
+    if (name.length <= CONTACT_NAME_MAX_LENGTH) return;
+
+    event.preventDefault();
+    lastNameInputRef.current?.setCustomValidity(
+      t('nameLengthError', { max: CONTACT_NAME_MAX_LENGTH }),
+    );
+    lastNameInputRef.current?.reportValidity();
+  }
+
   return (
     <section id='contact' className='section-block'>
       <motion.div
@@ -135,6 +149,7 @@ export default function ContactForm() {
         <form
           className='glass-effect mt-5 rounded-xl surface-card bg-[var(--panel-bg)] p-5 sm:mt-6 sm:p-6'
           action={formAction}
+          onSubmit={validateFullName}
         >
           <input type='hidden' name='locale' value={locale} />
           <input
@@ -152,25 +167,36 @@ export default function ContactForm() {
             aria-hidden='true'
           />
           <div className='grid gap-4 sm:grid-cols-2'>
-            <label
-              htmlFor='name'
-              className='flex flex-col gap-2 text-[11px] uppercase tracking-[0.2em] text-fg/60 font-mono-var'
-            >
-              {t('name')}
-              <input
-                id='name'
-                name='name'
-                type='text'
-                required
-                maxLength={CONTACT_NAME_MAX_LENGTH}
-                aria-describedby={state.error ? 'contact-form-error' : undefined}
-                className='brand-border border-b bg-transparent px-1 py-2 text-sm text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
-                placeholder={t('namePlaceholder')}
-              />
-            </label>
+            {([
+              ['firstName', 'given-name'],
+              ['lastName', 'family-name'],
+            ] as const).map(([field, autoComplete]) => (
+              <label
+                key={field}
+                htmlFor={field}
+                className='flex min-w-0 flex-col gap-2 text-[11px] uppercase tracking-[0.2em] text-fg/60 font-mono-var'
+              >
+                {t(field)}
+                <input
+                  ref={field === 'lastName' ? lastNameInputRef : undefined}
+                  id={field}
+                  name={field}
+                  type='text'
+                  autoComplete={autoComplete}
+                  required
+                  pattern={'.*\\S.*'}
+                  title={t(`${field}Required`)}
+                  maxLength={CONTACT_NAME_MAX_LENGTH}
+                  onInput={() => lastNameInputRef.current?.setCustomValidity('')}
+                  aria-describedby={state.error ? 'contact-form-error' : undefined}
+                  className='brand-border border-b bg-transparent px-1 py-2 text-sm text-fg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+                  placeholder={t(field)}
+                />
+              </label>
+            ))}
             <label
               htmlFor='email'
-              className='flex flex-col gap-2 text-[11px] uppercase tracking-[0.2em] text-fg/60 font-mono-var'
+              className='flex flex-col gap-2 text-[11px] uppercase tracking-[0.2em] text-fg/60 font-mono-var sm:col-span-2'
             >
               {t('email')}
               <input

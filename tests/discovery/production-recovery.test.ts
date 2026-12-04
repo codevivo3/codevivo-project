@@ -18,7 +18,7 @@ import { parseRecoveryGovernance } from '../../scripts/discovery-production-reco
 import {
   pg18ToolVersion, postBootstrapRestoreTransaction, productionRestoreCatalog, validateExportedSnapshot,
 } from '../../scripts/discovery-production-recovery-tools';
-import { PRODUCTION_MIGRATIONS, PRODUCTION_TARGET } from '../../scripts/discovery-production-preflight-core';
+import { CONTACT_MIGRATION_0006, PRODUCTION_MIGRATIONS, PRODUCTION_TARGET } from '../../scripts/discovery-production-preflight-core';
 import type { ProductionInspectionClient } from '../../scripts/discovery-production-preflight-inspection';
 
 const now = Date.parse('2026-12-02T10:00:00Z');
@@ -104,6 +104,23 @@ test('approval binds target, checkpoint, artifacts, source fingerprints, exact o
     { ...manifest, capturedAt: iso(-90_000_000) }, digest, report, digest, approval, activeTeamTrust), /verified baseline/);
   assert.throws(() => verifyRestoreReport(plan, digest, manifest, digest, { ...report, normalizedSha256: 'changed' }), /restore report/);
   assert.throws(() => verifyRestoreReport(plan, digest, manifest, digest, { ...report, target: { ...target, endpoint: 'ep-other' } }), /restore report/);
+});
+
+test('Contact 0006 approval requires fresh initialized evidence and exact migration bytes', () => {
+  const initialized = { ...manifest, checkpoint: 'initialized' } as const;
+  const contactApproval = {
+    ...approval, operation: 'migrate-contact-0006', contactMigration: CONTACT_MIGRATION_0006,
+  } as const;
+  const verify = (checkpoint: BackupManifest, receipt: ProductionApproval) =>
+    verifyProductionApproval('migrate-contact-0006', now,
+      checkpoint, digest, report, digest, receipt, activeTeamTrust);
+  assert.doesNotThrow(() => verify(initialized, contactApproval));
+  assert.throws(() => verify(manifest, contactApproval), /verified baseline/);
+  assert.throws(() => verify(initialized, approval), /verified baseline/);
+  assert.throws(() => verify(initialized, {
+    ...contactApproval, contactMigration: undefined,
+  }), /verified baseline/);
+  assert.throws(() => verify({ ...initialized, capturedAt: iso(-86_400_000) }, contactApproval), /verified baseline/);
 });
 
 test('an occupied restore destination and unreviewed provider TOC entries are rejected', () => {

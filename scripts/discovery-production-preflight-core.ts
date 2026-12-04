@@ -34,6 +34,10 @@ export const PRODUCTION_MIGRATIONS = Object.freeze({
   '0004_discovery_final_submission.sql': '8d4114d3b7a6ef67832abe89e6d966fae3df673bf0fdeabed26aa13b35275757',
   '0005_discovery_notification_suppression.sql': '1e0d80062c820a3b396c2eafd74e9409412ef90101be3ce3d1f9ee14ab951ea5',
 });
+export const CONTACT_MIGRATION_0006 = Object.freeze({
+  file: '0006_contact_structured_names.sql',
+  checksum: 'd89c4ada963f9a8de59a94fdb2b107f37d13a25b4572ef31e5f0be7da0c6bcbc',
+});
 
 const failureLabels = {
   authorization: 'explicit Production read-only authorization and preflight subcommand required',
@@ -170,7 +174,10 @@ export async function loadProductionMigrations(directory: string) {
   try {
     const files = (await readdir(directory))
       .filter((name) => /^\d{4}_[a-z0-9_]+\.sql$/u.test(name)).sort();
-    if (files.length === expected.length && expected.every(([file], index) => files[index] === file)) {
+    const tail = files.slice(expected.length);
+    if (expected.every(([file], index) => files[index] === file)
+      && (tail.length === 0 || (tail.length === 1 && tail[0] === CONTACT_MIGRATION_0006.file
+        && createHash('sha256').update(await readFile(join(directory, tail[0]))).digest('hex') === CONTACT_MIGRATION_0006.checksum))) {
       const migrations = await Promise.all(expected.map(async ([file, checksum]) => {
         const sql = await readFile(join(directory, file), 'utf8');
         return { file, checksum, sql };
@@ -187,8 +194,10 @@ export async function loadProductionMigrations(directory: string) {
 
 export function assessProductionMigrationHistory(
   ledger: Array<{ version: string; checksum: string; applied_at: unknown }> | null,
+  includeContact0006 = false,
 ) {
-  const expected = Object.entries(PRODUCTION_MIGRATIONS);
+  const expected: Array<[string, string]> = Object.entries(PRODUCTION_MIGRATIONS);
+  if (includeContact0006) expected.push([CONTACT_MIGRATION_0006.file, CONTACT_MIGRATION_0006.checksum]);
   const applied = (ledger ?? []).map(({ version, checksum, applied_at }, index) => {
     if (version !== expected[index]?.[0]) throw new ProductionPreflightError('history');
     if (checksum !== expected[index][1]) throw new ProductionPreflightError('checksum');

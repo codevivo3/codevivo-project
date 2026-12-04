@@ -24,6 +24,7 @@ import { headers } from 'next/headers';
 import { ratelimit } from '@/lib/rate-limit';
 import ContactEmail from '@/emails/ContactEmail';
 import { isAllowedContactOrigin } from '@/lib/contact/origin';
+import { contactAcknowledgementText } from '@/lib/contact/notification-email-core';
 import {
   handleContactSubmission,
   resolveContactSubmissionMode,
@@ -78,7 +79,7 @@ ${message}`,
   };
 
   const sendAcknowledgement = async (submission: ContactSubmission) => {
-    const { name, email, locale } = submission;
+    const { email, locale } = submission;
     const isItalian = locale === 'it';
     const result = await getLegacyResendClient().emails.send({
       from: 'CodeVivo <contact@codevivo.dev>',
@@ -86,39 +87,7 @@ ${message}`,
       subject: isItalian
         ? 'Grazie per avermi contattato — CodeVivo'
         : 'Thanks for reaching out — CodeVivo',
-      text: isItalian
-        ? `Ciao ${name},
-
-Grazie per avermi scritto tramite il mio sito — ho ricevuto il tuo messaggio.
-
-Lo leggerò con attenzione e ti risponderò il prima possibile.
-
-Nel frattempo, se vuoi dare un'occhiata ai miei progetti:
-https://codevivo.dev
-
-A presto,
-Francesco
-
-—
-Francesco De Vivo
-Frontend Developer
-https://codevivo.dev`
-        : `Hi ${name},
-
-Thanks for getting in touch through my website — I’ve received your message.
-
-I’ll take a look and get back to you as soon as possible.
-
-In the meantime, feel free to explore some of my work here:
-https://codevivo.dev
-
-Talk soon,
-Francesco
-
-—
-Francesco De Vivo
-Frontend Developer
-https://codevivo.dev`,
+      text: contactAcknowledgementText(submission),
       headers: {
         'X-Mailer': 'CodeVivo Contact Form',
         'X-CodeVivo-Source': 'portfolio-autoreply',
@@ -134,8 +103,10 @@ https://codevivo.dev`,
   return handleContactSubmission(
     {
       email: formData.get('email'),
+      firstName: formData.get('firstName'),
       idempotencyKey: formData.get('idempotencyKey'),
       ipAddress,
+      lastName: formData.get('lastName'),
       locale: formData.get('locale'),
       message: formData.get('message'),
       name: formData.get('name'),

@@ -33,7 +33,17 @@ async function main() {
   console.log(JSON.stringify(result, null, 2));
 }
 
-void main().catch((error: unknown) => {
+let finished = false;
+process.once('beforeExit', () => {
+  if (finished) return;
+  console.error('PRODUCTION_RECOVERY_BLOCKED process ended before writing verified evidence');
+  process.exitCode = 1;
+});
+
+void main().then(() => {
+  finished = true;
+}).catch((error: unknown) => {
+  finished = true;
   console.error(productionRecoveryFailure(error));
   process.exitCode = 1;
 });

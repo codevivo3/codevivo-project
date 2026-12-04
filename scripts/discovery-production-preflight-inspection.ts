@@ -192,7 +192,17 @@ export async function inspectProductionSnapshot(
   role: ProductionInspectionRole,
   mode: 'on' | 'off',
   database: string = PRODUCTION_TARGET.database,
+  includeContact0006 = false,
 ) {
+  const inspectedFunctions = includeContact0006
+    ? [...functions, ['contact.clear_stale_contact_name_parts()', 6] as const]
+    : functions;
+  const inspectedTriggers: Readonly<Record<string, readonly string[]>> = includeContact0006
+    ? { ...triggersByTable, 'contact.contacts': [...triggersByTable['contact.contacts'], 'contacts_clear_stale_name_parts'] }
+    : triggersByTable;
+  const inspectedColumns = includeContact0006
+    ? [...reportedColumns, 'first_name', 'last_name', 'submitted_first_name', 'submitted_last_name']
+    : reportedColumns;
   const identity = await client.query<{
     database: string; role: string; login: string; read_only: string; isolation: string; version: number;
   }>(`SELECT current_database() AS database, current_user AS role, session_user AS login,
@@ -210,13 +220,13 @@ export async function inspectProductionSnapshot(
   const tableNames = [...tables.map(([name]) => name), ledger];
   const roleEvidence = (await client.query<RoleRow>(roleSql, [roles])).rows;
   const objects = (await client.query<ObjectRow>(
-    objectSql, [roles, tableNames, functions.map(([name]) => name), Object.values(triggersByTable).flat()],
+    objectSql, [roles, tableNames, inspectedFunctions.map(([name]) => name), Object.values(inspectedTriggers).flat()],
   )).rows;
   const columns = (await client.query<{
     relation: string; column: string; column_type: string; public_grants: string[]; other_grants: number;
     effective_grants: Record<string, string[]>;
   }>(
-    columnSql, [roles, tableNames, reportedColumns],
+    columnSql, [roles, tableNames, inspectedColumns],
   )).rows;
   const unrecognizedNamespaces = (await client.query<{ count: number }>(`
     SELECT count(*)::int AS count FROM pg_namespace
@@ -237,8 +247,8 @@ export async function inspectProductionSnapshot(
   }
   const history = assessProductionMigrationHistory(ledgerObject
     ? (await client.query<{ version: string; checksum: string; applied_at: unknown }>(
-      'SELECT version, checksum, applied_at FROM ONLY discovery.schema_migrations ORDER BY version LIMIT 6',
-    )).rows : null);
+      'SELECT version, checksum, applied_at FROM ONLY discovery.schema_migrations ORDER BY version LIMIT 7',
+    )).rows : null, includeContact0006);
   const counts: Array<{
     table: string; status: 'absent' | 'counted' | 'unverified'; total?: string; submitted?: string;
   }> = [];
@@ -272,7 +282,7 @@ export async function inspectProductionSnapshot(
     !objects.some((object) => object.kind === 'schema' && object.name === name));
   const applicationObjects = objects.filter((object) => object.name === 'discovery'
     || object.name === 'contact' || /^(discovery|contact)\./u.test(object.name));
-  const ordinaryDrift = [...tables, ...functions].filter(([name, since]) => {
+  const ordinaryDrift = [...tables, ...inspectedFunctions].filter(([name, since]) => {
     const matches = applicationObjects.filter((object) => object.name === name);
     return matches.length !== (applied >= since ? 1 : 0)
       || (matches[0]?.kind === 'relation' && matches[0].relation_kind !== 'r');
@@ -308,9 +318,12 @@ export async function inspectProductionSnapshot(
       || columns.some((column) => column.relation === 'discovery.notification_outbox'
         && hasGrant(column, adminRole, 'UPDATE'))));
   const functionDrift = applicationObjects.some((object) => {
-    const since = functions.find(([name]) => name === object.name)?.[1];
+    const since = inspectedFunctions.find(([name]) => name === object.name)?.[1];
     if (!since) return false;
     if (since < 4) return object.security_definer || object.function_settings !== 0;
+    if (since === 6) return object.security_definer || !object.pinned_search_path
+      || object.function_settings !== 1 || !hasGrant(object, migrationRole, 'EXECUTE')
+      || [adminRole, runtimeRole, contactRole].some((role) => hasGrant(object, role, 'EXECUTE'));
     const executor = since === 5 ? adminRole : runtimeRole;
     const forbidden = since === 5 ? runtimeRole : adminRole;
     return !object.security_definer || !object.pinned_search_path || object.function_settings !== 1
@@ -319,7 +332,7 @@ export async function inspectProductionSnapshot(
   });
   const triggerDrift = applicationObjects.some((object) => {
     if (object.kind !== 'relation') return false;
-    const expected = triggersByTable[object.name as keyof typeof triggersByTable] ?? [];
+    const expected = inspectedTriggers[object.name] ?? [];
     return object.enabled_triggers?.length !== expected.length
       || expected.some((name) => !object.enabled_triggers?.includes(name));
   });
@@ -352,6 +365,8 @@ export const productionLocalTimeouts = `SET LOCAL search_path = pg_catalog;
 export async function inspectProductionReadOnly(
   client: ProductionInspectionClient,
   role: ProductionInspectionRole = PRODUCTION_TARGET.role,
+  includeContact0006 = false,
+  verify?: (client: ProductionInspectionClient, snapshot: Awaited<ReturnType<typeof inspectProductionSnapshot>>) => Promise<void>,
 ) {
   let began = false;
   try {
@@ -359,7 +374,9 @@ export async function inspectProductionReadOnly(
     await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     began = true;
     await client.query(productionLocalTimeouts);
-    return await inspectProductionSnapshot(client, role, 'on');
+    const snapshot = await inspectProductionSnapshot(client, role, 'on', PRODUCTION_TARGET.database, includeContact0006);
+    await verify?.(client, snapshot);
+    return snapshot;
   } finally {
     try {
       if (began) await client.query('ROLLBACK');

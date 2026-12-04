@@ -13,6 +13,8 @@ type ClaimedRow = {
   locale: ClaimedContactNotification['locale'];
   message: string;
   submitted_email: string;
+  submitted_first_name: string | null;
+  submitted_last_name: string | null;
   submitted_name: string;
 };
 
@@ -98,6 +100,8 @@ export function createNeonContactOutboxRepository(
           claimed.idempotency_key,
           claimed.attempt_count,
           inquiries.submitted_name,
+          inquiries.submitted_first_name,
+          inquiries.submitted_last_name,
           inquiries.submitted_email,
           inquiries.locale,
           inquiries.message,
@@ -118,6 +122,12 @@ export function createNeonContactOutboxRepository(
         locale: row.locale,
         message: row.message,
         name: row.submitted_name,
+        ...(row.submitted_first_name != null && row.submitted_last_name != null
+          ? {
+              firstName: row.submitted_first_name,
+              lastName: row.submitted_last_name,
+            }
+          : {}),
       }));
     },
 

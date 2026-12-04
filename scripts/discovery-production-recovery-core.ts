@@ -4,7 +4,7 @@ import {
   verifyProductionBootstrapCandidate, verifyProductionMigrationState,
 } from './discovery-production-change-core';
 import {
-  prepareProductionTarget, PRODUCTION_TARGET, PRODUCTION_MIGRATIONS, PRODUCTION_MIGRATION_ROLE,
+  prepareProductionTarget, ProductionPreflightError, PRODUCTION_TARGET, PRODUCTION_MIGRATIONS, PRODUCTION_MIGRATION_ROLE,
   PRODUCTION_METADATA_KEYCHAIN_SERVICE,
 } from './discovery-production-preflight-core';
 import {
@@ -19,6 +19,7 @@ import {
 import {
   productionRestoreCatalog, validateExportedSnapshot, type RecoveryConnection,
 } from './discovery-production-recovery-tools';
+import { RecoveryPipelineError } from './discovery-recovery-executor';
 
 const actions = {
   'backup-pre-bootstrap': 'production-backup-pre-bootstrap',
@@ -38,8 +39,12 @@ export function parseRecoveryAction(argv: string[], allow?: string): RecoveryAct
 }
 
 export function productionRecoveryFailure(error: unknown) {
-  return `PRODUCTION_RECOVERY_BLOCKED ${error instanceof RecoveryGateError
-    ? error.diagnostic : 'guard, database, filesystem or pipeline failure'}`;
+  const reason = error instanceof RecoveryGateError ? error.diagnostic
+    : error instanceof ProductionPreflightError ? error.message
+    : error instanceof RecoveryPipelineError
+      ? `process=${error.processName} category=${error.category} detail=${error.detailCode ?? 'none'}`
+      : 'guard, database, filesystem or pipeline failure';
+  return `PRODUCTION_RECOVERY_BLOCKED ${reason}`;
 }
 
 type DbDependencies = Parameters<typeof prepareProductionTarget>[1] & {

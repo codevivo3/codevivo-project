@@ -53,7 +53,7 @@ export default function Footer() {
     <footer className='relative text-fg backdrop-blur-md'>
       {/* Footer accent lines */}
 
-      <div className='footer-grid mx-auto relative grid w-full max-w-5xl grid-cols-1 items-start gap-6 px-4 py-6 text-center text-xs text-fg/70 sm:px-6 md:grid-cols-3 md:text-left'>
+      <div className='footer-grid mx-auto relative grid w-full max-w-5xl grid-cols-1 items-start gap-6 px-4 py-4.5 text-center text-xs text-fg/70 sm:px-6 md:grid-cols-3 md:text-left'>
         {/* Vertical dividers */}
         <div className='pointer-events-none hidden md:block absolute left-1/3 top-1/2 h-16 w-px -translate-x-1/2 -translate-y-1/2 bg-gradient-to-b from-[var(--brand-blue)] to-[var(--brand-gold)] opacity-70' />
         <div className='pointer-events-none hidden md:block absolute left-2/3 top-1/2 h-16 w-px -translate-x-1/2 -translate-y-1/2 bg-gradient-to-b from-[var(--brand-blue)] to-[var(--brand-gold)] opacity-70' />
@@ -79,7 +79,7 @@ export default function Footer() {
         </div>
 
         <div className='order-2 flex flex-col items-center gap-4 text-xs sm:text-sm'>
-          <nav className='footer-nav flex flex-col items-center gap-4'>
+          <nav className='footer-nav flex flex-col items-center gap-3'>
             <Link
               href={`${homeHref}#projects`}
               className='inline-flex min-h-10 items-center font-mono-var text-base sm:text-sm text-fg/70 hover:text-primary'
@@ -160,7 +160,7 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className='footer-copyright mt-6 pb-8 text-center text-sm text-fg/50 md:pb-6'>
+      <div className='footer-copyright mt-4.5 pb-6 text-center text-sm text-fg/50 md:pb-4.5'>
         {t('copyright')}
       </div>
     </footer>

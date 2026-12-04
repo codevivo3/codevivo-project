@@ -52,11 +52,13 @@ function repositoryErrorCode(error: unknown): string | null {
 export async function handleContactSubmission(
   input: {
     email: unknown;
+    firstName?: unknown;
     idempotencyKey: unknown;
     ipAddress: string;
+    lastName?: unknown;
     locale: unknown;
     message: unknown;
-    name: unknown;
+    name?: unknown;
     website: unknown;
   },
   dependencies: ContactSubmissionDependencies,

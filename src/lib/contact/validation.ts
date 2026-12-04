@@ -9,6 +9,8 @@ export type ContactLocale = (typeof CONTACT_LOCALES)[number];
 
 export interface ContactSubmission {
   email: string;
+  firstName?: string;
+  lastName?: string;
   locale: ContactLocale;
   message: string;
   name: string;
@@ -24,6 +26,12 @@ function normalizedString(value: unknown): string | null {
   return typeof value === 'string' ? value.trim() : null;
 }
 
+export function combineContactName(firstName: unknown, lastName: unknown): string {
+  const first = normalizedString(firstName);
+  const last = normalizedString(lastName);
+  return first && last ? `${first} ${last}` : '';
+}
+
 export function isContactLocale(value: unknown): value is ContactLocale {
   return CONTACT_LOCALES.includes(value as ContactLocale);
 }
@@ -34,11 +42,18 @@ export function normalizeContactEmail(email: string): string {
 
 export function validateContactSubmission(input: {
   email: unknown;
+  firstName?: unknown;
+  lastName?: unknown;
   locale: unknown;
   message: unknown;
-  name: unknown;
+  name?: unknown;
 }): ContactValidationResult {
-  const name = normalizedString(input.name);
+  const structured = input.firstName != null || input.lastName != null;
+  const firstName = normalizedString(input.firstName);
+  const lastName = normalizedString(input.lastName);
+  const name = structured
+    ? combineContactName(firstName, lastName)
+    : normalizedString(input.name);
   const email = normalizedString(input.email);
   const message = normalizedString(input.message);
   const locale = normalizedString(input.locale);
@@ -60,6 +75,12 @@ export function validateContactSubmission(input: {
 
   return {
     success: true,
-    data: { email, locale, message, name },
+    data: {
+      email,
+      locale,
+      message,
+      name,
+      ...(firstName && lastName ? { firstName, lastName } : {}),
+    },
   };
 }

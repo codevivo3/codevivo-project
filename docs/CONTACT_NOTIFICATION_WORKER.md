@@ -24,44 +24,121 @@ Use different worker secrets for validation and production environments. Never
 commit them, put them in URLs, reuse them for another service, or include them
 in logs and support requests.
 
-## Manual cron-job.org setup
+## Production activation
 
-Do not create or enable the job until the application has passed controlled
-verification.
+1. Confirm the Production Neon project, branch, endpoint, database, and
+   migration role through the existing exact-target checks. Verify the
+   ledger and local checksums for `0001`–`0005` and that only
+   `0006_contact_structured_names.sql` is pending. Its candidate
+   SHA-256 is `d89c4ada963f9a8de59a94fdb2b107f37d13a25b4572ef31e5f0be7da0c6bcbc`.
+   Use a fresh initialized backup with a signed, independently verified
+   restore. The existing gate pins Production, the prior five migrations,
+   the exact `0006` bytes, the restored baseline and the recovery trust.
+   The backup and restore evidence must each be less than 24 hours old.
+   Generate and review the private, unsigned approval with:
 
-1. Create an HTTPS `GET` job for
-   `https://codevivo.dev/api/internal/contact-notifications`.
-2. Select an execution interval of every five minutes.
-3. Add the custom header `Authorization` with the value
-   `Bearer <CONTACT_OUTBOX_WORKER_SECRET>`.
-4. Do not place the secret in the URL, query string, request body, title, or
-   description.
-5. Disable response-body storage if the account interface offers that option.
-   The endpoint is sanitized regardless, but third-party retention should be
-   minimized.
-6. Enable notification on the first failure, recovery notification, and job
-   disablement notification.
-7. Leave the job disabled until the activation checklist is complete.
+   ```sh
+   DISCOVERY_PRODUCTION_RECOVERY_DIR="$RECOVERY_DIR" \
+   DISCOVERY_PRODUCTION_CHANGE_ALLOW=discovery-production-prepare-contact-0006-approval \
+   npm run discovery:production:change -- prepare-contact-0006-approval
+   ```
 
-cron-job.org supports custom request headers and five-minute schedules. Its
-request timeout is 30 seconds, so the Vercel route is bounded to 25 seconds and
-returns only a small JSON result. The scheduler remains an external holder of
-the dedicated bearer secret; that residual trust is why the credential must be
-single-purpose and readily revocable.
+   Use the pinned approver to sign `contact-0006-approval.json` with the
+   existing detached-signature procedure. After explicit authorization:
 
-## Activation checklist
+   ```sh
+   DISCOVERY_PRODUCTION_RECOVERY_DIR="$RECOVERY_DIR" \
+   DISCOVERY_PRODUCTION_CHANGE_ALLOW=discovery-production-migrate-contact-0006 \
+   npm run discovery:production:change -- migrate-contact-0006
 
-1. Confirm the production contact migration and role grants are verified.
-2. Confirm `CONTACT_DATABASE_URL` authenticates only as
-   `codevivo_contact_runtime` and cannot access Discovery data.
-3. Confirm the production Resend sender and recipient configuration.
-4. Configure a new production worker secret in Vercel and cron-job.org without
-   copying it into files or terminal history.
-5. Deploy with `CONTACT_OUTBOX_WORKER_ENABLED=false` and verify the route returns
-   `503` without dispatching.
-6. Perform one controlled authenticated verification with synthetic data.
-7. Set `CONTACT_OUTBOX_WORKER_ENABLED=true`, redeploy, then enable the scheduler.
-8. Confirm one successful scheduler execution and zero test-fixture residue.
+   DISCOVERY_PRODUCTION_UNRELATED_SHA256="$B4_UNRELATED_SHA256" \
+   DISCOVERY_PRODUCTION_CHANGE_ALLOW=discovery-production-verify-contact-0006-read-only \
+   npm run discovery:production:change -- verify-contact-0006
+   ```
+
+   `B4_UNRELATED_SHA256` is the unrelated-object fingerprint in the
+   approved initialized manifest. On an uncertain commit, verify read-only
+   before deciding how to proceed.
+2. Apply only `0006` transactionally with the migration role and record
+   its checksum in the ledger. Verify old rows retain full names and NULL
+   name parts, the paired-column constraints exist, and the Contact runtime
+   can write contact name parts but cannot update inquiry snapshots or access
+   Discovery. Keep the migration in place on application rollback.
+3. Approve both dated [Contact privacy notices](CONTACT_PRIVACY_NOTICE.md)
+   and their retention wording.
+   In a separately authorized operation, register both effective versions
+   using the same version identifier, one row per locale. Set
+   `CONTACT_PRIVACY_NOTICE_VERSION` to that identifier and configure the
+   matching `NEXT_PUBLIC_CONTACT_PRIVACY_NOTICE_URL_EN` and
+   `NEXT_PUBLIC_CONTACT_PRIVACY_NOTICE_URL_IT` before building. Discovery
+   notices are separate.
+4. Set `CONTACT_DATABASE_URL` using the pinned pooled Production Contact
+   runtime credential. Configure a dedicated `CONTACT_OUTBOX_WORKER_SECRET`
+   in Vercel and the operator's secure store. Confirm the existing Resend
+   key permits the Contact sender. Stage from the approved release with
+   `CONTACT_SUBMISSION_MODE=legacy-email` and
+   `CONTACT_OUTBOX_WORKER_ENABLED=false`. Carry forward all three currently
+   enabled `DISCOVERY_*` activation flags in the new deployment snapshot.
+5. Under separate approval, run one protected synthetic durable acceptance
+   using a controlled mailbox (proposed `hello@codevivo.dev`). Require
+   an empty Contact queue before submitting. Use first name `María José`,
+   last name `Contact Test` and an explicitly synthetic message. Verify
+   one inquiry and two pending events before sending. Run one bounded
+   batch manually and match two distinct provider deliveries to the two
+   outbox records. Check the internal mail shows the complete name and
+   the acknowledgement starts with the actual first name. Stop and
+   reconcile any timeout or ambiguous result before another invocation.
+   Only after approval, promote a snapshot with
+   `CONTACT_SUBMISSION_MODE=durable-outbox` and
+   `CONTACT_OUTBOX_WORKER_ENABLED=true`. No external scheduler is required.
+6. If reverting intake, use the same release with
+   `CONTACT_SUBMISSION_MODE=legacy-email` or roll back to the prior snapshot.
+   Keep the older worker disabled while structured events await delivery or
+   reconciliation. The old renderer would use the full name in acknowledgements
+   and could change an attempted Resend request under the same idempotency
+   key. Drain or recover the queue with the structured-name worker and the
+   original event keys. Do not remove columns or reset delivery state.
+
+## Operator-run delivery
+
+Call the canonical HTTPS endpoint from the trusted operator machine with the
+dedicated bearer read from secure storage. Send it through standard input as
+an Authorization header, use a bounded timeout, and disable automatic client
+retries. Do not send the credential to cron-job.org or reuse the Discovery
+worker secret. Check aggregate counters after each run, review terminal and
+ambiguous failures, and process only when Production delivery is authorized.
+
+```sh
+(
+  set +x
+  bearer=$(/usr/bin/security find-generic-password -a codevivo-project \
+    -s codevivo.contact.production.outbox-worker-secret -w) || exit 1
+  test -n "$bearer" || exit 1
+  printf 'Authorization: Bearer %s\n' "$bearer" |
+    /usr/bin/curl -q --silent --show-error --max-time 32 --retry 0 \
+      --header @- --write-out '\nHTTP %{http_code}\n' \
+      https://codevivo.dev/api/internal/contact-notifications
+)
+```
+
+## Retention and deletion
+
+The repository marks contact profiles for review 12 months after their last
+meaningful interaction. This is a provisional review marker. Confirm the period,
+its purpose, the handling of inquiries and notification copies, and separate
+backup expiry with the applicable Contact notices before accepting real data
+in durable mode.
+
+Review due profiles weekly using authorized admin access. Verify the requester
+and exact record for rights requests, then check legal holds, notification
+state, and any Discovery inquiry link before deleting. Never delete an inquiry
+with unresolved delivery or remove a Discovery link as part of Contact cleanup.
+For an approved and fully reviewed profile, delete that exact parent and verify
+the inquiry and outbox cascade. For an inquiry-only decision, delete only the
+authorized inquiry and preserve the profile and unrelated inquiries. Record a
+minimal, private disposition reference and account separately for email copies,
+provider logs and backup expiry. Reapply recorded deletions before making a
+restored backup available.
 
 ## Monitoring and recovery
 
@@ -80,25 +157,15 @@ Overlapping calls are safe because the repository claims rows with
 updates. A timed-out invocation leaves its claims protected by the ten-minute
 lease; a later invocation can recover them after expiry.
 
-cron-job.org does not guarantee exact execution times and can disable a job
-after repeated failures. The next successful invocation processes still-due
-events. Investigate repeated non-200 responses, permanent failures, database
-failures, and ambiguous provider outcomes before forcing any replay.
-
-Resend retains idempotency records for 24 hours. Recovery after that window is
-at-least-once and may produce a duplicate message. Inspect affected events
-before replaying a backlog older than 24 hours.
+Investigate repeated non-200 responses, permanent failures, database failures,
+and ambiguous provider outcomes before any manual replay. Resend retains
+idempotency records for 24 hours. Recovery after that window is at-least-once
+and may produce a duplicate message. Check the outbox and provider receipts
+if acceptance is uncertain.
 
 ## Secret rotation and emergency shutdown
 
-For planned rotation:
-
-1. Temporarily disable the cron-job.org job.
-2. Generate a new dedicated secret and update the Vercel environment securely.
-3. Redeploy, then replace the scheduler's `Authorization` header.
-4. Run one controlled request and re-enable the schedule after it succeeds.
-
-For emergency shutdown, disable the cron-job.org job immediately, set
-`CONTACT_OUTBOX_WORKER_ENABLED=false`, and redeploy. Rotating the worker secret
-revokes the previous scheduler credential without affecting database or
-Project Discovery credentials.
+Pause manual invocations, set `CONTACT_OUTBOX_WORKER_ENABLED=false`, and
+redeploy under the Production change procedure. Rotate the dedicated bearer
+in Vercel and the operator's secure store if access must be revoked. Preserve
+queued events and the Discovery deployment flags.

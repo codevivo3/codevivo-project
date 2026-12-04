@@ -4,6 +4,7 @@ import {
   normalizeContactEmail,
   validateContactSubmission,
   type ContactLocale,
+  type ContactSubmission,
 } from './validation';
 
 export const CONTACT_RETENTION_POLICY_VERSION =
@@ -37,12 +38,9 @@ export class ContactRepositoryError extends Error {
   }
 }
 
-export interface AcceptContactInquiryInput {
-  email: string;
+export interface AcceptContactInquiryInput extends Omit<ContactSubmission, 'name'> {
   idempotencyKey: string;
-  locale: ContactLocale;
-  message: string;
-  name: string;
+  name?: string;
   privacyNoticeVersion: string;
 }
 
@@ -73,16 +71,12 @@ type PersistenceRow = {
   outcome: PersistenceOutcome;
 };
 
-interface PreparedContactInquiry {
+interface PreparedContactInquiry extends ContactSubmission {
   acknowledgementEventId: string;
   contactId: string;
-  email: string;
   idempotencyKey: string;
   inquiryId: string;
   internalEventId: string;
-  locale: ContactLocale;
-  message: string;
-  name: string;
   normalizedEmail: string;
   payloadHash: string;
   privacyNoticeVersion: string;
@@ -100,6 +94,8 @@ function payloadHash(input: {
   normalizedEmail: string;
   privacyNoticeVersion: string;
 }): string {
+  // Keep the original hash for pre-migration rows and rollback readers.
+  // Compare known name parts separately when replaying a structured inquiry.
   const canonicalPayload = JSON.stringify([
     1,
     input.name,
@@ -232,6 +228,8 @@ export function createNeonContactPersistence(
             inquiries.id AS inquiry_id,
             inquiries.contact_id,
             inquiries.created_at,
+            inquiries.submitted_first_name,
+            inquiries.submitted_last_name,
             encode(inquiries.payload_hash, 'hex') AS payload_hash,
             (
               SELECT count(*)::int
@@ -250,9 +248,11 @@ export function createNeonContactPersistence(
             AND (retired_at IS NULL OR retired_at > now())
         ),
         contact_row AS (
-          INSERT INTO contact.contacts (
+          INSERT INTO contact.contacts AS contacts (
             id,
             display_name,
+            first_name,
+            last_name,
             email,
             normalized_email,
             last_meaningful_interaction_at,
@@ -262,6 +262,8 @@ export function createNeonContactPersistence(
           SELECT
             ${input.contactId}::uuid,
             ${input.name},
+            ${input.firstName ?? null},
+            ${input.lastName ?? null},
             ${input.email},
             ${input.normalizedEmail},
             now(),
@@ -271,6 +273,14 @@ export function createNeonContactPersistence(
           WHERE NOT EXISTS (SELECT 1 FROM existing)
           ON CONFLICT (normalized_email) DO UPDATE SET
             display_name = EXCLUDED.display_name,
+            first_name = COALESCE(EXCLUDED.first_name, CASE
+              WHEN contacts.display_name = EXCLUDED.display_name
+              THEN contacts.first_name
+            END),
+            last_name = COALESCE(EXCLUDED.last_name, CASE
+              WHEN contacts.display_name = EXCLUDED.display_name
+              THEN contacts.last_name
+            END),
             email = EXCLUDED.email,
             last_meaningful_interaction_at = EXCLUDED.last_meaningful_interaction_at,
             retention_policy_version = EXCLUDED.retention_policy_version,
@@ -284,6 +294,8 @@ export function createNeonContactPersistence(
             idempotency_key,
             payload_hash,
             submitted_name,
+            submitted_first_name,
+            submitted_last_name,
             submitted_email,
             locale,
             message,
@@ -296,6 +308,8 @@ export function createNeonContactPersistence(
             ${input.idempotencyKey}::uuid,
             decode(${input.payloadHash}, 'hex'),
             ${input.name},
+            ${input.firstName ?? null},
+            ${input.lastName ?? null},
             ${input.email},
             ${input.locale},
             ${input.message},
@@ -336,8 +350,19 @@ export function createNeonContactPersistence(
         )
         SELECT
           CASE
-            WHEN EXISTS (SELECT 1 FROM existing)
-              AND (SELECT payload_hash FROM existing) <> ${input.payloadHash}
+            WHEN EXISTS (
+                SELECT 1 FROM existing
+                WHERE payload_hash <> ${input.payloadHash}
+                  OR (
+                    submitted_first_name IS NOT NULL
+                    AND ${input.firstName ?? null}::text IS NOT NULL
+                    AND (submitted_first_name, submitted_last_name)
+                      IS DISTINCT FROM (
+                        ${input.firstName ?? null}::text,
+                        ${input.lastName ?? null}::text
+                      )
+                  )
+              )
               THEN 'conflict'
             WHEN EXISTS (SELECT 1 FROM existing)
               AND (SELECT event_count FROM existing) = 2

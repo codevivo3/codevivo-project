@@ -12,6 +12,7 @@ import {
   CONTACT_MESSAGE_MAX_LENGTH,
   CONTACT_MESSAGE_MIN_LENGTH,
   CONTACT_NAME_MAX_LENGTH,
+  combineContactName,
   validateContactSubmission,
   type ContactSubmission,
 } from '../../src/lib/contact/validation';
@@ -25,6 +26,59 @@ const validInput = (overrides: Record<string, unknown> = {}) => ({
   name: 'Example Client',
   website: '',
   ...overrides,
+});
+
+test('validates structured names in both locales and keeps historical names unsplit', () => {
+  for (const locale of ['en', 'it']) {
+    const result = validateContactSubmission(validInput({
+      locale,
+      firstName: '  María José ',
+      lastName: " D'Amico Rossi  ",
+      name: undefined,
+    }));
+    assert.equal(result.success, true);
+    if (result.success) {
+      assert.equal(result.data.firstName, 'María José');
+      assert.equal(result.data.lastName, "D'Amico Rossi");
+      assert.equal(result.data.name, "María José D'Amico Rossi");
+    }
+  }
+
+  assert.equal(combineContactName('  ', 'Rossi'), '');
+  const legacy = validateContactSubmission(validInput({ name: 'Example Client' }));
+  assert.equal(legacy.success, true);
+  if (legacy.success) assert.equal(legacy.data.firstName, undefined);
+  for (const parts of [
+    { firstName: '  ', lastName: 'Rossi' },
+    { firstName: 'Maria', lastName: null },
+    { firstName: 'Maria\r\nInjected', lastName: 'Rossi' },
+    { firstName: 'a'.repeat(CONTACT_NAME_MAX_LENGTH - 1), lastName: 'B' },
+  ]) {
+    assert.equal(validateContactSubmission(validInput(parts)).success, false);
+  }
+});
+
+test('both submission modes receive the original name parts and complete name', async () => {
+  for (const mode of ['legacy-email', 'durable-outbox'] as const) {
+    const submissions: ContactSubmission[] = [];
+    const capture = async (value: ContactSubmission) => { submissions.push(value); };
+    const result = await handleContactSubmission(validInput({
+      firstName: 'María José', lastName: 'Rossi', name: undefined,
+    }), dependencies({
+      mode,
+      acceptDurableInquiry: capture,
+      sendAcknowledgement: capture,
+      sendInternalNotification: capture,
+    }));
+
+    assert.equal(result.success, true);
+    assert.equal(submissions.length, mode === 'legacy-email' ? 2 : 1);
+    for (const value of submissions) {
+      assert.equal(value.firstName, 'María José');
+      assert.equal(value.lastName, 'Rossi');
+      assert.equal(value.name, 'María José Rossi');
+    }
+  }
 });
 
 function dependencies(overrides: {

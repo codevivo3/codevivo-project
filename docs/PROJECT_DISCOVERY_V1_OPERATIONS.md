@@ -112,15 +112,17 @@ controls.
 
 ## Notification scheduling and retry
 
-Production acceptance verified one synthetic delivery, and the worker and
-scheduler remain disabled on the live deployment. The existing external
-scheduler account was inspected with no configured jobs. Before activation,
-configure the approved HTTPS GET job with the dedicated bearer header, a
-five-minute interval, an appropriate timeout and failure monitoring. Verify
-the target, pause control and emergency shutdown. Keep credentials out of
-the URL and require separate authorization before making the job recurring.
-See the [notification runbook](PROJECT_DISCOVERY_NOTIFICATION_WORKER.md#activation-and-scheduling)
-for the worker contract.
+Production acceptance verified one synthetic delivery. On 4 December 2026,
+the existing cron-job.org account received a disabled Production job
+(`9006010`) for the HTTPS GET notification endpoint, set for every five
+minutes with response recording off. The scheduler has no worker credential.
+[cron-job.org’s terms, § 7](https://cron-job.org/en/tos/) place responsibility
+on users to keep security-critical secrets out of headers and other request
+data. Keep this job disabled and do not store the Production bearer there.
+The existing worker can be operated manually from a trusted environment
+after worker enablement and invocation are explicitly authorized. See the
+[notification runbook](PROJECT_DISCOVERY_NOTIFICATION_WORKER.md#activation-and-scheduling)
+for the worker contract and shutdown steps.
 
 Manual retry does not mutate a submission. Leave a retryable event scheduled
 and invoke one authenticated bounded worker batch. Do not edit attempt counts or
@@ -182,9 +184,12 @@ dated versions for delivery with invitations.
 > limiting (Upstash) and internal notification delivery (Resend). PostgreSQL
 > is hosted by Neon in Frankfurt, Germany. Routine backups containing client
 > data are encrypted and kept in local storage with a separate encrypted
-> recovery copy. [Confirm the application deployment region and describe
-> applicable international transfer safeguards before issue.] To request
-> information about the applicable safeguards, write to hello@codevivo.dev.
+> recovery copy. Our providers may process personal data outside the European
+> Economic Area, including in the United States. Resend stores notifications
+> and delivery records in the United States. Where required for these
+> transfers, safeguards include the European Commission’s Standard
+> Contractual Clauses under the applicable provider agreements. To ask for
+> information or a copy of the applicable safeguards, write to hello@codevivo.dev.
 >
 > **How long we keep it.** We propose keeping unused invitations and abandoned
 > drafts for up to 30 days after invitation expiry or revocation, and submitted
@@ -230,9 +235,12 @@ dated versions for delivery with invitations.
 > (Resend). Il database PostgreSQL è ospitato da Neon a Francoforte, in
 > Germania. I backup ordinari che contengono dati dei clienti sono cifrati e
 > conservati localmente, con una copia di ripristino cifrata separata.
-> [Confermare la regione dell’applicazione e descrivere le garanzie applicabili
-> ai trasferimenti internazionali prima della pubblicazione.] Per informazioni
-> sulle garanzie applicabili, scrivi a hello@codevivo.dev.
+> I nostri fornitori possono trattare dati personali al di fuori dello Spazio
+> economico europeo, anche negli Stati Uniti. Resend conserva le notifiche e
+> i dati di consegna negli Stati Uniti. Ove richiesto per questi trasferimenti,
+> le garanzie comprendono le clausole contrattuali tipo della Commissione
+> europea previste dagli accordi applicabili con i fornitori. Per chiedere
+> informazioni o una copia delle garanzie applicabili, scrivi a hello@codevivo.dev.
 >
 > **Per quanto tempo conserviamo i dati.** Proponiamo di conservare gli inviti
 > inutilizzati e le bozze abbandonate fino a 30 giorni dopo la scadenza o la
@@ -302,6 +310,13 @@ The wording and procedure are for operator approval. Replace the bracketed
 items and review the proposed language before issuing either notice.
 
 ### Provider and transfer record — 3 December 2026
+
+The 4 December live deployment at `1357279` reports `iad1` (Washington,
+D.C., USA). Verify the activation deployment's actual region before issuance
+and record the provider-specific transfer mechanisms and applicable agreement
+versions. The protected Frankfurt acceptance deployment did not change the
+live region. [Vercel region reference](https://vercel.com/docs/regions)
+
 
 | Provider | Verified contract and transfer evidence | Account item to retain or confirm |
 | --- | --- | --- |
@@ -695,8 +710,10 @@ that evidence and the designated rollback deployment.
    retention.
 3. Approve the release source and activation explicitly. Verify that rollback
    disables Discovery without changing persisted records.
-4. Approve worker and scheduler activation explicitly. Verify the exact live
-   target, bearer authentication, monitoring, pause and emergency shutdown.
+4. Approve worker activation and the permitted delivery operating mode.
+   Verify the exact live target, bearer authentication, monitoring and
+   emergency shutdown. Keep the existing cron-job.org job paused pending a
+   credential handling decision consistent with its terms.
 5. Issue the first real-client invitation only after the release gates pass.
 
 ## Reusable Foundation Kit assets

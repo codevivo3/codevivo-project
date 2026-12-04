@@ -3,10 +3,10 @@ import {
   assertProductionFingerprint, executePreparedProductionChange, parseProductionChange,
   productionChangeFailure, ProductionChangeError,
   productionSnapshotFingerprint, productionUnrelatedFingerprint, readPinnedProductionBootstrap,
-  verifyProductionMigrationState,
+  verifyContact0006State, verifyProductionMigrationState,
 } from './discovery-production-change-core';
 import {
-  loadProductionMigrations, prepareProductionTarget, PRODUCTION_MIGRATION_ROLE, PRODUCTION_TARGET,
+  CONTACT_MIGRATION_0006, loadProductionMigrations, prepareProductionTarget, PRODUCTION_MIGRATION_ROLE, PRODUCTION_TARGET,
   verifyLocalProductionMigrations,
 } from './discovery-production-preflight-core';
 import { inspectProductionReadOnly } from './discovery-production-preflight-inspection';
@@ -14,23 +14,42 @@ import {
   productionReadOnlyClient, productionReadOnlyDependencies,
 } from './discovery-production-read-only-client';
 import {
-  claimProductionRecoveryApproval, loadProductionRecoveryApproval, recoveryCheck, RecoveryGateError,
+  claimProductionRecoveryApproval, loadProductionRecoveryApproval, prepareContact0006Approval, sha256,
+  recoveryCheck, RecoveryGateError,
 } from './discovery-production-recovery-evidence';
 import { lockedRecoveryCatalogFingerprints } from './discovery-production-recovery-core';
 import { sameRecoveryTrust } from './discovery-production-recovery-governance';
 import { readFile } from 'node:fs/promises';
 
+async function loadContactMigration() {
+  const sql = await readFile(resolve('db/migrations', CONTACT_MIGRATION_0006.file), 'utf8');
+  if (sha256(sql) !== CONTACT_MIGRATION_0006.checksum) {
+    throw new ProductionChangeError('unexpected Contact migration checksum');
+  }
+  return { ...CONTACT_MIGRATION_0006, sql };
+}
+
 async function main() {
   const directory = process.env.DISCOVERY_PRODUCTION_RECOVERY_DIR;
   const action = parseProductionChange(process.argv.slice(2), process.env.DISCOVERY_PRODUCTION_CHANGE_ALLOW, directory);
-  if (action === 'bootstrap' || action === 'migrate') {
+  if (action === 'prepare-contact-0006-approval') {
+    if (!directory) throw new ProductionChangeError('verified recovery directory required');
+    await verifyLocalProductionMigrations(resolve('db/migrations'));
+    await loadContactMigration();
+    console.log(await prepareContact0006Approval(directory));
+    return;
+  }
+  if (action === 'bootstrap' || action === 'migrate' || action === 'migrate-contact-0006') {
     if (!directory) throw new ProductionChangeError('verified recovery directory required');
     const approval = await loadProductionRecoveryApproval(directory, action);
     const migrations = await loadProductionMigrations(resolve('db/migrations'));
     const bootstrapSource = await readFile(resolve('db/bootstrap/roles.sql'), 'utf8');
     await readPinnedProductionBootstrap(resolve('db/bootstrap/roles.sql'));
+    const change = action === 'bootstrap' ? { action, bootstrapSource } as const
+      : action === 'migrate-contact-0006' ? { action, migration: await loadContactMigration() } as const
+        : { action, migrations } as const;
     const report = await executePreparedProductionChange(
-      action === 'bootstrap' ? { action, bootstrapSource } : { action, migrations },
+      change,
       approval, {
         ...productionReadOnlyDependencies, client: productionReadOnlyClient,
         async beforeFirstWrite(client, snapshot) {
@@ -63,8 +82,10 @@ async function main() {
 
   const role = action === 'verify-bootstrap' ? PRODUCTION_TARGET.role : PRODUCTION_MIGRATION_ROLE;
   const connection = await prepareProductionTarget(role, productionReadOnlyDependencies);
-  const report = await inspectProductionReadOnly(productionReadOnlyClient(connection), role);
-  verifyProductionMigrationState(report, action === 'verify-bootstrap' ? 0 : 5);
+  const contactOnly = action === 'verify-contact-0006';
+  const report = await inspectProductionReadOnly(productionReadOnlyClient(connection), role,
+    contactOnly, contactOnly ? verifyContact0006State : undefined);
+  if (!contactOnly) verifyProductionMigrationState(report, action === 'verify-bootstrap' ? 0 : 5);
   assertProductionFingerprint(productionUnrelatedFingerprint(report), unrelated);
   const { project, branch, endpoint, region } = PRODUCTION_TARGET;
   console.log(JSON.stringify({

@@ -1,3 +1,5 @@
+import type { ContactSubmission } from './validation';
+
 export const CONTACT_OUTBOX_MAX_ATTEMPTS = 5;
 export const CONTACT_OUTBOX_BATCH_SIZE = 20;
 export const CONTACT_OUTBOX_CONCURRENCY = 3;
@@ -8,16 +10,12 @@ export type ContactNotificationEventType =
   | 'internal_alert'
   | 'visitor_acknowledgement';
 
-export interface ClaimedContactNotification {
+export interface ClaimedContactNotification extends ContactSubmission {
   attemptCount: number;
-  email: string;
   eventId: string;
   eventType: ContactNotificationEventType;
   idempotencyKey: string;
   inquiryId: string;
-  locale: 'en' | 'it';
-  message: string;
-  name: string;
 }
 
 export type NotificationFailureCategory =

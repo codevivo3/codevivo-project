@@ -4,7 +4,7 @@ import {
   applyRepositoryMigration, inMigrationTransaction, migrationLedgerSql, migrationLockKey,
 } from './db-migration-transaction.mjs';
 import {
-  prepareProductionTarget, ProductionPreflightError, PRODUCTION_MIGRATIONS, PRODUCTION_MIGRATION_ROLE,
+  CONTACT_MIGRATION_0006, prepareProductionTarget, ProductionPreflightError, PRODUCTION_MIGRATIONS, PRODUCTION_MIGRATION_ROLE,
   PRODUCTION_TARGET,
 } from './discovery-production-preflight-core';
 import {
@@ -20,8 +20,11 @@ const appRoles = [
 const actionAuthorization = {
   bootstrap: 'discovery-production-bootstrap',
   migrate: 'discovery-production-migrate-0001-0005',
+  'migrate-contact-0006': 'discovery-production-migrate-contact-0006',
+  'prepare-contact-0006-approval': 'discovery-production-prepare-contact-0006-approval',
   'verify-bootstrap': 'discovery-production-verify-bootstrap-read-only',
   'verify-migrations': 'discovery-production-verify-migrations-read-only',
+  'verify-contact-0006': 'discovery-production-verify-contact-0006-read-only',
 } as const;
 type Action = keyof typeof actionAuthorization;
 type Snapshot = Awaited<ReturnType<typeof inspectProductionSnapshot>>;
@@ -46,7 +49,8 @@ export function parseProductionChange(args: string[], authorization?: string, re
   const action = args[0] as Action;
   requireEvidence(args.length === 1 && Object.hasOwn(actionAuthorization, action)
     && authorization === actionAuthorization[action], 'explicit action-specific Production authorization required');
-  if ((action === 'bootstrap' || action === 'migrate') && !recoveryDirectory) {
+  if ((action === 'bootstrap' || action === 'migrate' || action === 'migrate-contact-0006'
+    || action === 'prepare-contact-0006-approval') && !recoveryDirectory) {
     throw new ProductionChangeError('Stage B.4 recovery approval and verified receipt binding are required');
   }
   return action;
@@ -155,7 +159,50 @@ function verifyPreparedMigrations(migrations: Migration[]) {
 
 type ChangeInput =
   | { action: 'bootstrap'; bootstrapSource: string }
-  | { action: 'migrate'; migrations: Migration[] };
+  | { action: 'migrate'; migrations: Migration[] }
+  | { action: 'migrate-contact-0006'; migration: Migration };
+
+const nameColumns = [
+  ['contact.contacts', 'first_name', true],
+  ['contact.contacts', 'last_name', true],
+  ['contact.inquiries', 'submitted_first_name', false],
+  ['contact.inquiries', 'submitted_last_name', false],
+] as const;
+
+export async function verifyContact0006State(client: ProductionInspectionClient, snapshot: Snapshot) {
+  verifyProductionBootstrapGrants(snapshot);
+  requireEvidence(snapshot.migrations.ledgerPresent && snapshot.migrations.applied.length === 6
+    && snapshot.migrations.applied[5]?.version === CONTACT_MIGRATION_0006.file
+    && snapshot.migrations.applied[5]?.checksum === CONTACT_MIGRATION_0006.checksum
+    && snapshot.migrations.pending.length === 0, 'unexpected Contact migration history');
+  for (const [relation, field, writable] of nameColumns) {
+    const column = snapshot.columns.find((item) => item.relation === relation && item.column === field);
+    const grants = column?.effective_grants.codevivo_contact_runtime ?? [];
+    requireEvidence(column?.column_type === 'text' && grants.includes('INSERT') && grants.includes('SELECT')
+      && grants.includes('UPDATE') === writable, 'unexpected Contact structured name grants');
+  }
+  const check = await client.query<{ passed: boolean }>(`
+    SELECT count(*) = 2 AND bool_and(convalidated AND contype = 'c') AS passed
+    FROM pg_catalog.pg_constraint
+    WHERE (conrelid = 'contact.contacts'::regclass AND conname = 'contacts_structured_name_valid')
+       OR (conrelid = 'contact.inquiries'::regclass AND conname = 'inquiries_structured_name_valid')
+  `);
+  requireEvidence(check.rows[0]?.passed === true, 'Contact structured name constraints unavailable');
+}
+
+function withoutContact0006(snapshot: Snapshot): Snapshot {
+  return {
+    ...snapshot,
+    migrations: { ...snapshot.migrations, applied: snapshot.migrations.applied.slice(0, 5) },
+    objects: snapshot.objects.filter(({ name }) => name !== 'contact.clear_stale_contact_name_parts()')
+      .map((object) => object.name === 'contact.contacts' ? {
+        ...object, enabled_triggers: object.enabled_triggers?.filter((name) =>
+          name !== 'contacts_clear_stale_name_parts') ?? null,
+      } : object),
+    columns: snapshot.columns.filter(({ relation, column }) =>
+      !nameColumns.some(([table, field]) => relation === table && column === field)),
+  };
+}
 
 type ApprovedBaselines = { snapshotSha256: string; unrelatedSha256: string };
 type PreparedChangeDependencies = Parameters<typeof prepareProductionTarget>[1] & {
@@ -172,6 +219,12 @@ export async function executePreparedProductionChange(
   const isBootstrap = input.action === 'bootstrap';
   const bootstrapSql = isBootstrap ? parsePinnedProductionBootstrap(input.bootstrapSource) : undefined;
   if (input.action === 'migrate') verifyPreparedMigrations(input.migrations);
+  if (input.action === 'migrate-contact-0006') {
+    const { file, checksum, sql } = input.migration;
+    requireEvidence(file === CONTACT_MIGRATION_0006.file && checksum === CONTACT_MIGRATION_0006.checksum
+      && sha256(sql) === checksum, 'unexpected Contact migration or checksum');
+  }
+  const contactOnly = input.action === 'migrate-contact-0006';
   const role = isBootstrap ? PRODUCTION_TARGET.role : PRODUCTION_MIGRATION_ROLE;
   const connection = await prepareProductionTarget(role, dependencies, { requireInitialRoles: isBootstrap });
   const client = dependencies.client(connection);
@@ -188,7 +241,7 @@ export async function executePreparedProductionChange(
     requireEvidence(lock.rows[0]?.locked === true, 'migration lock unavailable');
     const operations = input.action === 'bootstrap'
       ? [{ file: 'bootstrap', checksum: bootstrapHash, sql: bootstrapSql! }]
-      : input.migrations;
+      : input.action === 'migrate-contact-0006' ? [input.migration] : input.migrations;
     let previousFingerprint = baseline.snapshotSha256;
     for (const [index, migration] of operations.entries()) {
       step = migration.file;
@@ -204,15 +257,20 @@ export async function executePreparedProductionChange(
           await dependencies.beforeFirstWrite(client, before);
           await client.query(migration.sql);
         } else {
-          verifyProductionMigrationState(before, index);
+          verifyProductionMigrationState(before, contactOnly ? 5 : index);
           if (index === 0) {
             await dependencies.beforeFirstWrite(client, before);
-            await client.query(migrationLedgerSql);
+            if (!contactOnly) await client.query(migrationLedgerSql);
           }
           await applyRepositoryMigration(client, migration);
         }
-        const after = await inspectProductionSnapshot(client, role, 'off');
-        verifyProductionMigrationState(after, isBootstrap ? 0 : index + 1);
+        const after = await inspectProductionSnapshot(client, role, 'off', PRODUCTION_TARGET.database, contactOnly);
+        if (contactOnly) {
+          await verifyContact0006State(client, after);
+          assertProductionFingerprint(productionSnapshotFingerprint(withoutContact0006(after)), previousFingerprint);
+        } else {
+          verifyProductionMigrationState(after, isBootstrap ? 0 : index + 1);
+        }
         assertProductionFingerprint(productionUnrelatedFingerprint(after), baseline.unrelatedSha256);
         previousFingerprint = productionSnapshotFingerprint(after);
       }, {

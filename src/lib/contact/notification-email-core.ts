@@ -1,8 +1,8 @@
 import type { Resend } from 'resend';
 import ContactEmail from '@/emails/ContactEmail';
+import type { ContactSubmission } from './validation';
 import {
   ContactNotificationDeliveryError,
-  type ClaimedContactNotification,
   type ContactNotificationSender,
   type NotificationFailureCategory,
 } from './outbox-core';
@@ -79,9 +79,12 @@ function classifyThrownProviderError(error: unknown): NotificationFailureCategor
   return 'ambiguous-provider-outcome';
 }
 
-function acknowledgementText(event: ClaimedContactNotification): string {
-  return event.locale === 'it'
-    ? `Ciao ${event.name},
+export function contactAcknowledgementText(
+  submission: Pick<ContactSubmission, 'firstName' | 'name' | 'locale'>,
+): string {
+  const greetingName = submission.firstName ?? submission.name;
+  return submission.locale === 'it'
+    ? `Ciao ${greetingName},
 
 Grazie per avermi scritto tramite il mio sito — ho ricevuto il tuo messaggio.
 
@@ -97,7 +100,7 @@ Francesco
 Francesco De Vivo
 Frontend Developer
 https://codevivo.dev`
-    : `Hi ${event.name},
+    : `Hi ${greetingName},
 
 Thanks for getting in touch through my website — I’ve received your message.
 
@@ -159,7 +162,7 @@ ${event.message}`,
             subject: event.locale === 'it'
               ? 'Grazie per avermi contattato — CodeVivo'
               : 'Thanks for reaching out — CodeVivo',
-            text: acknowledgementText(event),
+            text: contactAcknowledgementText(event),
             headers: {
               'X-Mailer': 'CodeVivo Contact Form',
               'X-CodeVivo-Source': 'portfolio-autoreply',
